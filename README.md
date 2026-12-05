@@ -246,7 +246,7 @@ These codes describe standalone guard invocations when the build tool reaches th
 
 ### Resolution and security
 
-All resolution uses each build tool's configured repositories, mirrors, credentials and offline mode. Running the task may fetch BOM metadata, imported BOMs and dependency metadata; Maven's resolved graph API may also fetch artifacts. The guard makes no separate HTTP requests and adds no repositories to consumer builds. The examples/tests explicitly use Maven Central. Offline mode does not bypass missing caches. Guard reports include sanitized exception summaries, bounded to five causes and 300 characters per message before escaping. URL userinfo and common named secrets are redacted, including Basic/Bearer authorization and quoted values. Custom secret formats may not be recognized; keep them out of exception messages. Use the build tool's own diagnostics to troubleshoot.
+All resolution uses each build tool's configured repositories, mirrors, credentials and offline mode. Running the task may fetch BOM metadata, imported BOMs and dependency metadata; Maven's resolved graph API may also fetch artifacts. The guard makes no separate HTTP requests and adds no repositories to consumer builds. The examples/tests explicitly use Maven Central. Offline mode does not bypass missing caches. Guard reports include sanitized exception summaries, bounded to five causes and 300 characters per message before escaping. URL userinfo and common named secrets are redacted, including Basic/Bearer authorization, quoted values and dotted keys such as `repository.password:value`; dependency coordinates such as `io.jsonwebtoken:jjwt-api:0.12.6` stay readable. Custom secret formats may not be recognized; keep them out of exception messages. Use the build tool's own diagnostics to troubleshoot.
 
 ### Build and contribute
 
@@ -287,11 +287,11 @@ The review-round changes have only been reviewed statically; source counts do no
 
 | Suite | Source cases |
 | --- | ---: |
-| Core | 46 |
+| Core | 50 |
 | Maven adapter | 6 |
 | Python Maven integrations | 43 |
 | Gradle integrations | 64 |
-| Total | 159 |
+| Total | 163 |
 
 Separate from this table, `scripts/verify_real_projects.py` adds 7 opt-in cases and
 `scripts/test_verify_real_projects.py` adds 12 harness-only cases. The opt-in runner passed on one Windows host (5 Maven and 2 Gradle projects); these cases are not part of the table above.

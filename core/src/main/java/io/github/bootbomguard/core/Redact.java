@@ -19,8 +19,14 @@ public final class Redact {
                     + "(?:(?:basic|bearer)\\s+)?(?:\"(?:\\\\.|[^\"\\\\])*+(?:\"|\\\\?\\z)"
                     + "|'(?:\\\\.|[^'\\\\])*+(?:'|\\\\?\\z)|\\S+)");
     // A dotted group id makes group:artifact[:version] or group:artifact version a coordinate, not a key/value pair.
+    // Groups: 1 = group id, 2 = colon version, 3 = space-separated version.
     private static final Pattern COORDINATE = Pattern.compile(
-            "(?<![\\w.-])[\\w-]+(?:\\.[\\w-]+)+:[\\w.-]+(?::[\\w.-]+|\\s+[\\w.-]+)?");
+            "(?<![\\w.-])([\\w-]+(?:\\.[\\w-]+)+):[\\w.-]+(?::([\\w.-]+)|\\s+([\\w.-]+))?");
+    // A credential word standing alone in a key: preceded by the key start, '-', '_', a digit or a camelCase change.
+    // Digits followed by lowercase letters make a different name (password4j); trailing digits alone do not (password2).
+    private static final Pattern SECRET_WORD = Pattern.compile(
+            "(?:^|(?<=[-_0-9])|(?<=[a-z])(?=[A-Z]))(?i:password|passwd|token|secret|authorization|bearer|api[-_]?key)(?i:s)?"
+                    + "(?![a-z])(?![0-9]++[a-z])");
     private static final Pattern WHITESPACE = Pattern.compile("(?U)\\s+");
 
     private Redact() {}
@@ -41,13 +47,28 @@ public final class Redact {
         StringBuilder redacted = new StringBuilder(value.length());
         int copied = 0;
         int coordinateEnd = -1;
+        boolean moreCoordinates = true;
         while (secrets.find()) {
-            while (coordinateEnd < secrets.start() && coordinates.find()) coordinateEnd = coordinates.end();
-            if (coordinateEnd >= secrets.end() && coordinates.start() <= secrets.start()) continue;
+            // A failed find() restarts from the beginning on the next call, so stop scanning once exhausted.
+            while (moreCoordinates && coordinateEnd < secrets.start()) {
+                moreCoordinates = coordinates.find();
+                if (moreCoordinates) coordinateEnd = coordinates.end();
+            }
+            // coordinateEnd only reaches secrets.end() while the coordinate matcher holds a successful match.
+            if (coordinateEnd >= secrets.end() && coordinates.start() <= secrets.start()
+                    && readableCoordinate(secrets, coordinates)) continue;
             redacted.append(value, copied, secrets.start()).append(secrets.group(1)).append("=***");
             copied = secrets.end();
         }
         return redacted.append(value, copied, value.length()).toString();
+    }
+
+    // A key inside the group id must not itself name a credential (repository.password:value); a key in the
+    // artifact position is only kept when its value is a version (group:token:1.0), not an arbitrary word.
+    private static boolean readableCoordinate(Matcher secret, Matcher coordinate) {
+        if (secret.start() < coordinate.end(1)) return !SECRET_WORD.matcher(secret.group(1)).find();
+        String version = coordinate.group(2) != null ? coordinate.group(2) : coordinate.group(3);
+        return version != null && version.charAt(0) >= '0' && version.charAt(0) <= '9';
     }
 
     public static String cause(Throwable t) {

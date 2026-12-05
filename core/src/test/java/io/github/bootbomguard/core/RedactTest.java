@@ -142,6 +142,48 @@ class RedactTest {
         assertTimeoutPreemptively(Duration.ofSeconds(2), () -> assertEquals(input, Redact.text(input)));
     }
 
+    @Test void dottedCredentialKeysAreNotExemptedAsCoordinates() {
+        assertEquals("RuntimeException: Could not transfer: repository.password=***",
+                Redact.cause(new RuntimeException("Could not transfer: repository.password:repoCredential1")));
+        String[][] cases = {
+                {"repository.password:secret", "repository.password=***"},
+                {"x.token:abc", "x.token=***"},
+                {"repo.db-password:dbCredential:1.0", "repo.db-password=***"},
+                {"github.accessToken:ghCredential", "github.accessToken=***"},
+                {"nexus.apiKey:apiCredential 1.0", "nexus.apiKey=*** 1.0"},
+                {"com.example:password:artifactCredential", "com.example:password=***"},
+                {"repository.2password:repoCredential1", "repository.2password=***"},
+                {"repo.password2:repoCredential1", "repo.password2=***"}
+        };
+        for (String[] testCase : cases) assertEquals(testCase[1], Redact.text(testCase[0]), testCase[0]);
+        for (String word : new String[]{"password", "passwd", "token", "secret", "authorization", "bearer", "api-key"})
+            assertEquals("repository.oauth2" + word + "=***", Redact.text("repository.oauth2" + word + ":repoCredential1"));
+    }
+
+    @Test void genuineCoordinatesWithSecretLikeSegmentsStayReadable() {
+        for (String coordinate : new String[]{
+                "org.springframework.boot:spring-boot-dependencies:3.5.0",
+                "io.jsonwebtoken:jjwt-api:0.12.6",
+                "io.jsonwebtoken:jjwt-api 0.12.6",
+                "com.amazonaws.secretsmanager:aws-secretsmanager-jdbc:2.0.2",
+                "org.springframework.security:spring-security-token:2.3.4",
+                "com.password4j:password4j:1.8.2",
+                "Unresolved Boot-managed baseline for com.password4j:password4j",
+                "Unresolved Boot-managed baseline for io.jsonwebtoken:jjwt-api"})
+            assertEquals(coordinate, Guard.safe(coordinate));
+    }
+
+    @Test void credentialsAfterACoordinateAreStillRedacted() {
+        assertEquals("com.example:artifact password=***", Redact.text("com.example:artifact password=abc"));
+        assertEquals("io.jsonwebtoken:jjwt-api:0.12.6 token=***", Redact.text("io.jsonwebtoken:jjwt-api:0.12.6 token=abc"));
+    }
+
+    @Test void manyCoordinatesFollowedByManySecretsStayLinear() {
+        String input = "a.b:c:1 ".repeat(20_000) + "token=x ".repeat(20_000);
+        String expected = "a.b:c:1 ".repeat(20_000) + "token=*** ".repeat(20_000);
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertEquals(expected, Redact.text(input)));
+    }
+
     private static final class CyclicException extends Exception {
         private Throwable next;
 
