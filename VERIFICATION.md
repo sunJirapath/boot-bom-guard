@@ -1,5 +1,31 @@
 # Verification
 
+## Current status, 2026-12-05 (Codex review hardening)
+
+The older sections below are kept as history. Their "not executed" and "static review only" notes describe
+those rounds; the evidence that has since run is listed here.
+
+- **Hosted CI on `main`.** Run 43873748224 (push event, commit `aed19ad`, 2026-11-16) passed all 7 jobs:
+  Ubuntu 24.04 / JDK 21 with Gradle 8.14.3 and 9.8.2, Ubuntu 24.04 / JDK 17 / Gradle 8.14.3, macOS 15,
+  Windows / JDK 21 / Gradle 8.14.3, and the Maven 3.10.0 and 4.0.0-rc-7 compatibility jobs. That run executed
+  the Boot 3.5.16 fixtures, the Java 17 lane and the Windows job that the 2026-11-14/15 sections call unexecuted.
+- **Local runs for the Codex review hardening changes** (Windows 11, JDK 21.0.11, Maven 3.9.16, Gradle wrapper
+  8.14.3, isolated Maven repository): `mvn -B -ntp install` ran 54 core and 7 Maven adapter tests;
+  `python scripts/verify_maven.py` ran 44 tests; `gradlew check` ran 54 core and 65 TestKit tests;
+  `python -m unittest discover -s scripts -p test_verify_real_projects.py` ran 13 harness tests. All
+  passed with no failures, errors or skips. Maven 3.10.0 / 4.0.0-rc-7, Gradle 9.8.2, Linux and macOS were not
+  run locally; hosted CI is their first run of the new tests.
+- **Not re-run:** the 7 opt-in real-project cases. The description of PR #21 reports Maven 5/5 and Gradle 2/2
+  on one Windows host; that result is recorded as reported, not re-verified.
+- **Publication:** nothing was published or tagged for these changes. Tag `v0.1.0` points at the "Release 0.1.0"
+  commit; whether 0.1.0 resolves from Maven Central was not checked here. The build has no publishing
+  configuration for the Gradle plugin. See [RELEASING.md](RELEASING.md).
+- **Coverage tooling:** `core/pom.xml` configures JaCoCo 0.8.13; `mvn verify` writes
+  `core/target/site/jacoco/jacoco.xml`. No coverage service or badge is configured. The older "no coverage tooling"
+  statements (Baseline and scope, CI and badges) describe those revisions.
+- **CI gate:** every job runs only when the repository owner triggers it, and pull requests only when the owner opened
+  them from a branch of this repository; fork and third-party pull requests get no CI run.
+
 ## Security and opt-in real projects, 2026-11-15 (not executed)
 
 Security regressions cover shared report-field credential redaction; encoded, uppercase, IPv6 and schemeless URLs;
@@ -49,7 +75,7 @@ own nonempty `.report.txt`/log captures inside the temporary output directory, a
 It compares report blocks, not nondeterministic native timing/progress logs. Module evidence paths are checked;
 the current adapter evidence strings contain no source-file/line references. Temporary evidence is cleaned up.
 
-These 7 opt-in cases and 12 harness tests were authored but **none were run**. Exact managed versions/golden totals,
+These 7 opt-in cases and 12 harness tests were authored but **none were run** at the time (superseded; see Current status). Exact managed versions/golden totals,
 native callback/diagnostic depth, cache portability, native XML/JSON parser limits and compile/runtime compatibility
 remain unverified. Cache copies may be large. Build scripts execute native code: directory settings and fingerprints
 do not constitute an OS sandbox or prove that arbitrary upstream build code cannot write/connect elsewhere.
@@ -62,8 +88,9 @@ Exact real BOM fixture versions are 3.5.16, 4.0.0, 4.0.1 and 4.1.0 (4.1.0 only f
 Boot 3.0–3.4, 2.x, other exact releases, application runtime compatibility and Jakarta EE conformance are not claimed.
 No build, compilation, Python, Maven, Gradle, Git command or native resolution was run in this round.
 All new tests, Java 17 toolchains/bytecode, Kotlin DSL compilation and hosted CI outcomes remain **NOT VERIFIED**.
-Historical execution evidence below does not verify these changes.
-PowerShell-only static checks parsed all 14 POMs, matched README's 138 source cases, confirmed both shared-gate callers
+Historical execution evidence below does not verify these changes. (Superseded: hosted CI run 43873748224 later
+executed them; see Current status.)
+PowerShell-only static checks parsed all 14 POMs, matched README's then-current 138 source cases, confirmed both shared-gate callers
 and fixture paths, and found no targeted post-Java-17 API/syntax candidates. These checks do not establish compilation or test success.
 
 - `Guard.supportedBootVersion` is the single shared exact-version/major gate used by both adapters. Core tests:
@@ -96,6 +123,7 @@ and fixture paths, and found no targeted post-Java-17 API/syntax candidates. The
 No git commands, builds, test suites, compilation or native resolution were run in Round 3. Expected values were
 derived from the code paths. The new tests and Windows installer remain unexecuted; check Maven model API compilation,
 Spring plugin resolution/Gradle compatibility, and the Windows job first. Structured report consumers remain unsupported.
+(Superseded: hosted CI, including the Windows job, later executed these tests; see Current status.)
 The current source inventory is in README; all execution evidence below applies only to the revision/date named there.
 
 ## Round 2 P1 regressions, 2026-11-14
@@ -107,6 +135,7 @@ The current source inventory is in README; all execution evidence below applies 
 No builds or tests were run in Round 2. Expected behavior was traced statically through native graph handling,
 `Guard.Report.violation()` and adapter failure policy. Compilation, native fixture resolution and assertions remain
 unverified. Counts and execution results below are historical and do not verify these changes.
+(Superseded: these tests have since run locally and in hosted CI; see Current status.)
 
 ## Round 1 P0 regression, 2026-11-14
 

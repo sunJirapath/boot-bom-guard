@@ -18,7 +18,7 @@ public final class Redact {
             "(?is)(<((?:password|passwd|token|secret|authorization|api[-_]?key)[\\w-]*+)"
                     + "(?:\\s(?:[^<>\"']++|\"[^\"<]*+\"|'[^'<]*+'|[\"'])*+)?(?<!/)>)"
                     + "(?:<!\\[CDATA\\[(?:[^\\]]++|\\](?!\\]>))*+(?:\\]\\]>|\\z)|<!--(?:[^-]++|-(?!->))*+(?:-->|\\z)"
-                    + "|[^<]++|<(?!/\\2[\\s>]))*+");
+                    + "|<\\?(?:[^?]++|\\?(?!>))*+(?:\\?>|\\z)|[^<]++|<(?!/\\2[\\s>]))*+");
     // Unterminated quoted values consume the rest of the message rather than expose a secret suffix.
     private static final Pattern SECRET = Pattern.compile(
             "(?is)(?<![\\w-])((?=[\\w-]*(?:password|passwd|token|secret|authorization|bearer|api[-_]?key))[\\w-]++)[\"']?\\s*(?:[=:]\\s*|\\s+(?=(?:basic|bearer)\\s+)|(?<=basic)\\s+|(?<=bearer)\\s+)"
@@ -29,10 +29,11 @@ public final class Redact {
     private static final Pattern COORDINATE = Pattern.compile(
             "(?<![\\w.-])([\\w-]+(?:\\.[\\w-]+)+):[\\w.-]+(?::([\\w.-]+)|\\s+([\\w.-]+))?");
     // A credential word standing alone in a key: preceded by the key start, '-', '_', a digit or a camelCase change,
-    // including one after an acronym (DBPassword, APIToken).
+    // including one after an acronym (DBPassword, APIToken) and an all-caps word ending the key (DBPASSWORD).
     // Digits followed by lowercase letters make a different name (password4j); trailing digits alone do not (password2).
     private static final Pattern SECRET_WORD = Pattern.compile(
-            "(?:^|(?<=[-_0-9])|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]))"
+            "(?:^|(?<=[-_0-9])|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
+                    + "|(?<=[A-Z])(?=(?:PASSWORD|PASSWD|TOKEN|SECRET|AUTHORIZATION|BEARER|API[-_]?KEY)S?(?![A-Za-z])))"
                     + "(?i:password|passwd|token|secret|authorization|bearer|api[-_]?key)(?i:s)?"
                     + "(?![a-z])(?![0-9]++[a-z])");
     private static final Pattern WHITESPACE = Pattern.compile("(?U)\\s+");

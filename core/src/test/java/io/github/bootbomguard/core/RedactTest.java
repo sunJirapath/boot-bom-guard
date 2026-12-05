@@ -211,6 +211,7 @@ class RedactTest {
                 {"<password hint=\"/>\">quotedCredential</password> visible", "<password hint=\"/>\">***</password> visible"},
                 {"<password hint='/>'>quotedCredential</password> visible", "<password hint='/>'>***</password> visible"},
                 {"<password><?p?>piCredential</password>", "<password>***</password>"},
+                {"<password><?p </password>?>piCredential</password>", "<password>***</password>"},
                 {"<token><value>childCredential</value></token> visible", "<token>***</token> visible"},
                 {"<password a=\">loneQuoteCredential</password>", "<password a=\">***</password>"},
                 {"<secret>openCredential <b>more", "<secret>***"},
@@ -220,14 +221,18 @@ class RedactTest {
         for (String input : new String[]{
                 "<password a=\"".repeat(30_000),
                 "<password>" + "</password".repeat(30_000),
-                "<token>" + "<".repeat(100_000)})
+                "<token>" + "<".repeat(100_000),
+                "<password><?" + "?".repeat(100_000)})
             assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Redact.text(input));
     }
 
     @Test void acronymPrefixedCredentialKeysAreNotExemptedAsCoordinates() {
         assertEquals("repository.DBPassword=***", Redact.text("repository.DBPassword:repoCredential"));
         assertEquals("repo.APIToken=***", Redact.text("repo.APIToken:repoCredential"));
-        assertEquals("com.example.APITokenizer:artifact:1.0", Guard.safe("com.example.APITokenizer:artifact:1.0"));
+        assertEquals("repository.DBPASSWORD=***", Redact.text("repository.DBPASSWORD:repoCredential"));
+        assertEquals("repo.APITOKENS=***", Redact.text("repo.APITOKENS:repoCredential"));
+        for (String coordinate : new String[]{"com.example.APITokenizer:artifact:1.0", "com.example.XTOKENIZER:artifact:1.0"})
+            assertEquals(coordinate, Guard.safe(coordinate));
     }
 
     private static final class CyclicException extends Exception {

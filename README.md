@@ -31,9 +31,10 @@ the release profile uploads only the Maven artifacts (see [RELEASING.md](RELEASI
 
 **Supported and tested:** the plugins target **Java 17+ runtime** and BOM drift checks for **Boot 3.5.x and 4.x**.
 Exact real BOM fixture versions are **3.5.16**, **4.0.0**, **4.0.1**, and **4.1.0** (the last is used only for mixed-source ambiguity).
-The 3.5.16 fixtures and Java 17 changes are **added but not executed** in this round; historical execution evidence covers
-JDK 21, Maven 3.9.16 / 3.10.0 and Gradle 8.14.3 / 9.8.2. No claim is made for Boot **3.0–3.4, 2.x**, other exact
-Boot versions, or application runtime compatibility. Accepting a major version is not evidence for every release in it.
+Hosted CI on `main` (run 43873748224, commit `aed19ad`) executed the 3.5.16 fixtures, the Java 17 lane and the Windows job,
+alongside JDK 21, Maven 3.9.16 / 3.10.0 and Gradle 8.14.3 / 9.8.2. The version gate accepts any exact Boot **3.x** or
+**4.x** BOM, so Boot **3.0–3.4** are checked but not claimed: no fixture or test covers them. No claim is made for Boot
+**2.x**, other exact Boot versions, or application runtime compatibility. Accepting a major version is not evidence for every release in it.
 The wrapper pins Gradle 8.14.3 with a distribution checksum. Maven requires 3.9.16 or newer; unlisted versions are unverified.
 Maven 4.0.0-rc-7 has historical full-suite results as preview compatibility, without a stable Maven 4 support guarantee.
 See [VERIFICATION.md](VERIFICATION.md) for exact commands and test coverage.
@@ -202,7 +203,7 @@ The task is registered lazily and resolves graphs during task execution. Apply i
 
 Gradle's selected Boot platform version is authoritative. Multiple requested versions can resolve to one selected version; the report records the requests and selected platform categories. A regular `platform` recommends versions and permits other dependencies/constraints to select a higher version. `enforcedPlatform` forces platform versions and can align an otherwise overriding request. Conflicting strict requirements can leave the graph unresolved; this is incomplete analysis, never an aligned pass.
 
-The baseline is a separate Gradle configuration containing the exact selected Boot platform plus versionless, non-transitive requests for actual library modules. Gradle resolves the platform's imported constraints. Library transitive requests, source configuration forces and source constraints are excluded from that baseline. Project/settings-wide component metadata rules still apply: do not rewrite the Boot BOM or its imported BOMs when using this policy gate; partial rewrites can change expected versions. A detached configuration is not an independent metadata environment. Versions are module-level in Gradle; Maven's type/classifier management semantics are not imposed on it.
+The baseline is a separate Gradle configuration containing the exact selected Boot platform plus versionless, non-transitive requests for actual library modules. Gradle resolves the platform's imported constraints. Library transitive requests, source configuration forces and source constraints are excluded from that baseline. Project/settings-wide component metadata rules still apply: do not rewrite the Boot BOM or its imported BOMs when using this policy gate; partial rewrites can change expected versions. A detached configuration is not an independent metadata environment. Versions are module-level in Gradle; Maven's type/classifier management semantics are not imposed on it. Gradle snapshots are compared as requested module versions, not as Maven timestamped identities: an `X-SNAPSHOT` request matches a BOM that manages `X-SNAPSHOT`, while an explicit timestamped request such as `1.0-20261024.010203-1` reports `DRIFT` against it, even when that timestamp is the newest build.
 
 MVP boundaries: native platforms only (including a platform brought in transitively), external JVM modules and exact BOM versions/constraints. Non-exact Boot BOM requests (ranges, dynamic versions or `latest.*`) report `UNKNOWN` even when Gradle selects one concrete version. Required, strict and preferred selectors must each be exact when present. Spring's separate `io.spring.dependency-management` DSL without a native Boot platform is unsupported and reports missing BOM. Dependency substitutions and rule-selected modules report `UNKNOWN`, including version-only substitutions within the same `group:artifact`. Gradle's shared rule-selection signal cannot distinguish substitutions from other selection rules, so even an aligned rule-selected module is conservatively incomplete; native conflict resolution remains supported. The isolated baseline disables global composite-build substitutions and must resolve the selected Boot platform and its nested platforms; missing baseline metadata or removal of every managed constraint reports incomplete analysis. Exact preferred-only constraints are supported. Local file dependencies declared/inherited on an inspected configuration report `UNKNOWN` because they have no comparable module identity. Checks apply per JVM project; they do not audit every transitive project’s local files. Arbitrary BOM metadata rewriting remains outside the supported contract. Configuration-cache reuse is unsupported; requesting `--configuration-cache` safely discards the incompatible entry and still executes warning/strict policy on both tested versions. Gradle 10 is unsupported: execution-time native Project access is deprecated for removal in Gradle 10. Configuration remains lazy and no application compilation is required.
 
@@ -285,18 +286,20 @@ A separate Maven adapter unit suite uses native Resolver node objects to test tr
 classpath; consumer examples use a composite build. Current source inventory is recorded below and checked by
 `test_readme_test_inventory_matches_sources`; shared core tests are counted once, and parameterized values count separately.
 See [VERIFICATION.md](VERIFICATION.md) for revision-specific execution evidence.
-The review-round changes have only been reviewed statically; source counts do not establish passing tests.
+Source counts alone do not establish passing tests.
 
 | Suite | Source cases |
 | --- | ---: |
 | Core | 54 |
 | Maven adapter | 7 |
 | Python Maven integrations | 44 |
-| Gradle integrations | 64 |
-| Total | 169 |
+| Gradle integrations | 65 |
+| Total | 170 |
 
 Separate from this table, `scripts/verify_real_projects.py` adds 7 opt-in cases and
-`scripts/test_verify_real_projects.py` adds 12 harness-only cases. The opt-in runner passed on one Windows host (5 Maven and 2 Gradle projects); these cases are not part of the table above.
+`scripts/test_verify_real_projects.py` adds 13 harness-only cases; CI runs the harness-only cases in the `verify` jobs.
+The opt-in runner was reported passing on one Windows host (5 Maven and 2 Gradle projects) when it was added and has not
+been re-run since; these cases are not part of the table above.
 
 The Python suite includes three documentation/CI contract checks. The Spring dependency-management-only
 TestKit regression also needs `io.spring.dependency-management:1.1.7` cached before an offline run.
@@ -313,11 +316,14 @@ The Maven snapshot regressions generate a frozen local file repository and prime
 `-PtestOffline=true` also passes `--offline` to the nested TestKit builds. A new machine needs the Gradle
 distribution and dependencies cached first. The [CI workflow](.github/workflows/ci.yml) runs the full Maven and Gradle suites
 on Ubuntu with Java 21, Maven 3.9.16 and a Gradle 8.14.3 / 9.8.2 matrix, plus macOS 15 and Windows Server 2025 with Gradle 8.14.3.
-A new Ubuntu / Java 17 / Gradle 8.14.3 lane runs the same suites. Java 21 lanes install JDK 17 for compilation.
-Each of these jobs also checks a source install with empty caches and external Maven/Groovy/Kotlin consumers.
-Separate Ubuntu jobs run the full Maven suites with 3.10.0 and preview 4.0.0-rc-7. Pull requests run the same checks; the README
-status badge follows `main` and shows its result after the workflow is merged and runs there.
-Licensed under the [MIT License](LICENSE). No coverage badge is shown because no coverage service is configured.
+An Ubuntu / Java 17 / Gradle 8.14.3 lane runs the same suites. Java 21 lanes install JDK 17 for compilation.
+Each of these jobs also checks a source install with empty caches and external Maven/Groovy/Kotlin consumers; the
+Ubuntu and macOS jobs also run the real-project harness tests. Separate Ubuntu jobs run the full Maven suites with
+3.10.0 and preview 4.0.0-rc-7. Every job runs only when the repository owner triggers it, and for a pull request only
+when the owner opened it from a branch of this repository: pull requests from forks or other authors get **no CI run**
+and need a maintainer to verify them. The README status badge follows `main`.
+Licensed under the [MIT License](LICENSE). No coverage badge is shown because no coverage service is configured;
+`mvn verify` writes a local JaCoCo report for core to `core/target/site/jacoco/`.
 
 Research and bounded smaller-agent review are recorded in [DESIGN.md](DESIGN.md). Actual commands, test counts
 and remaining limitations are in [VERIFICATION.md](VERIFICATION.md).
@@ -335,8 +341,8 @@ checkout นี้ build เวอร์ชัน **0.1.1-SNAPSHOT** (`io.github
 ตัวอย่าง Gradle ใช้ local composite build จาก source โดยไม่อาศัย Plugin Portal
 **build นี้ไม่ได้เผยแพร่ Gradle plugin** เพราะไม่มี publishing configuration สำหรับ Gradle plugin และ release profile อัปโหลดเฉพาะ Maven artifact ขั้นตอน release อยู่ใน [RELEASING.md](RELEASING.md)
 ปลั๊กอินตั้งเป้า runtime **Java 17+** โดยเพิ่ม fixture ของ Boot **3.5.16** ควบคู่กับ **4.0.0 / 4.0.1** และ **4.1.0** (เฉพาะกรณี BOM กำกวม)
-รอบนี้ยังไม่ได้รัน build หรือ test ของ 3.5.16 และ Java 17 จึงยังไม่ยืนยันว่าผ่าน ไม่อ้างรองรับ **3.0–3.4, 2.x**, เวอร์ชันอื่นที่ไม่ได้ทดสอบ หรือความเข้ากันได้ขณะรันแอป
-หลักฐานที่เคยรันใช้ JDK 21, Maven 3.9.16 / 3.10.0 และ Gradle 8.14.3 / 9.8.2 ส่วน Maven 4.0.0-rc-7 เป็น preview เท่านั้น
+CI บน `main` (run 43873748224, commit `aed19ad`) รัน fixture ของ 3.5.16, lane Java 17 และ Windows job แล้ว ตัวตรวจเวอร์ชันรับ Boot BOM **3.x** และ **4.x** ที่ระบุเวอร์ชันเจาะจงทุกตัว แต่ไม่อ้างรองรับ **3.0–3.4** เพราะไม่มี fixture หรือ test ครอบคลุม และไม่อ้างรองรับ **2.x**, เวอร์ชันอื่นที่ไม่ได้ทดสอบ หรือความเข้ากันได้ขณะรันแอป
+หลักฐานที่รันแล้วใช้ JDK 17 / 21, Maven 3.9.16 / 3.10.0 และ Gradle 8.14.3 / 9.8.2 ส่วน Maven 4.0.0-rc-7 เป็น preview เท่านั้น
 เมื่อใช้ Gradle บน JDK 21 ต้องติดตั้ง JDK 17 สำหรับ compile ด้วย โดย CI เพิ่ม lane Java 17 และคง lane Java 21 ไว้
 
 รันจากโฟลเดอร์ repository เพื่อติดตั้ง Maven plugin และ core ลง local repository:
@@ -377,7 +383,7 @@ mvn boot-bom-guard:check
 
 Gradle รองรับ native `platform` และ `enforcedPlatform` โดยแยกความหมายของทั้งสองแบบ ไม่เดาที่มาของ constraint
 คำขอ Boot BOM ต้องเป็นเวอร์ชันเจาะจง ส่วน range, dynamic version, dependency substitution และ module ที่ถูกเลือกด้วย rule จะแสดง `UNKNOWN` และทำให้ strict mode ล้มเหลว แม้เวอร์ชันที่เลือกจะตรงกับ BOM
-เมื่อไม่มีหลักฐานเพียงพอ ยังไม่รองรับ configuration-cache reuse และ Gradle 10 แต่ทดสอบแล้วว่าการขอ configuration cache ยังรันการตรวจและ strict policy โดย discard cache ที่ใช้ไม่ได้ CI ตั้งค่าไว้สำหรับ Ubuntu, macOS 15 และ Windows Server 2025 ตาม matrix ข้างต้น โดย Windows job ที่เพิ่มในรอบนี้ยังไม่ได้รัน
+เมื่อไม่มีหลักฐานเพียงพอ ยังไม่รองรับ configuration-cache reuse และ Gradle 10 แต่ทดสอบแล้วว่าการขอ configuration cache ยังรันการตรวจและ strict policy โดย discard cache ที่ใช้ไม่ได้ CI ตั้งค่าไว้สำหรับ Ubuntu, macOS 15 และ Windows Server 2025 ตาม matrix ข้างต้น และรันเฉพาะเมื่อเจ้าของ repository เป็นผู้สั่ง pull request จาก fork หรือจากผู้อื่นจึงไม่มี CI รัน ต้องให้ maintainer ตรวจเอง
 ห้าม rewrite metadata ของ Boot BOM หรือ BOM ที่ import หากต้องการ baseline ที่เชื่อถือได้ ส่วน local file dependencies บน configuration ที่ตรวจจะแสดง UNKNOWN
 การ resolve อาจดาวน์โหลดข้อมูลผ่าน repository ที่ build tool ตั้งค่าไว้ ใช้ `--offline` ได้เมื่อมี cache ครบแล้ว
 
