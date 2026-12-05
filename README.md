@@ -26,6 +26,8 @@ use that source-installed version. To use a released artifact instead, first ver
 Central and use its version in both the plugin declaration and full goal coordinate. Remote publication is not
 verified by these source-install instructions; a Git tag or release profile alone does not establish it.
 The Gradle examples use a local source composite build; they do not rely on Plugin Portal publication.
+**This build does not publish the Gradle plugin:** it has no publishing configuration for the Gradle plugin, and
+the release profile uploads only the Maven artifacts (see [RELEASING.md](RELEASING.md)). Use the source composite build.
 
 **Supported and tested:** the plugins target **Java 17+ runtime** and BOM drift checks for **Boot 3.5.x and 4.x**.
 Exact real BOM fixture versions are **3.5.16**, **4.0.0**, **4.0.1**, and **4.1.0** (the last is used only for mixed-source ambiguity).
@@ -116,7 +118,7 @@ An execution bound to `verify` is optional; the guard does not run until invoked
 
 Maven uses effective dependency-management source locations to identify the BOM, including inherited Boot parents and active profile imports. Shadowed raw imports do not create false ambiguity. A clean, separately built effective Boot BOM supplies the baseline, so a consumer's `slf4j.version` property cannot overwrite the expected version. The selected dependency graph includes direct and transitive project dependencies across Maven scopes, preserving artifact type/classifier; build-plugin dependencies are excluded.
 
-For comparable Maven snapshots, Resolver translates BOM and effective managed versions to their native timestamped identities using metadata for the artifact extension and classifier. An alias and its selected timestamp align; an explicitly pinned older timestamp remains drift. Missing snapshot identity metadata reports `UNKNOWN` and fails strict mode.
+For comparable Maven snapshots, Resolver translates BOM and effective managed versions to their native timestamped identities using metadata for the artifact extension and classifier. An alias and its selected timestamp align; an explicitly pinned older timestamp remains drift. Missing snapshot identity metadata reports `UNKNOWN` and fails strict mode. A snapshot Spring Boot BOM itself (an `X-SNAPSHOT` alias, a pinned timestamp, or a BOM POM that declares a timestamped version) reports `UNKNOWN` and fails strict mode: Maven's effective model records the version the BOM POM declares, normally the logical snapshot version, so the imported BOM build cannot be reliably identified. Use a release Boot BOM.
 
 When a project effectively combines managed entries sourced from multiple Boot BOM versions, analysis reports `UNKNOWN` rather than choosing one. If effective source locations are unavailable, BOM identification is unsupported and reports unknown. Maven may itself reject an invalid effective project before any goal can execute.
 
@@ -246,7 +248,7 @@ These codes describe standalone guard invocations when the build tool reaches th
 
 ### Resolution and security
 
-All resolution uses each build tool's configured repositories, mirrors, credentials and offline mode. Running the task may fetch BOM metadata, imported BOMs and dependency metadata; Maven's resolved graph API may also fetch artifacts. The guard makes no separate HTTP requests and adds no repositories to consumer builds. The examples/tests explicitly use Maven Central. Offline mode does not bypass missing caches. Guard reports include sanitized exception summaries, bounded to five causes and 300 characters per message before escaping. URL userinfo and common named secrets are redacted, including Basic/Bearer authorization, quoted values and dotted keys such as `repository.password:value`; dependency coordinates such as `io.jsonwebtoken:jjwt-api:0.12.6` stay readable. Custom secret formats may not be recognized; keep them out of exception messages. Use the build tool's own diagnostics to troubleshoot.
+All resolution uses each build tool's configured repositories, mirrors, credentials and offline mode. Running the task may fetch BOM metadata, imported BOMs and dependency metadata; Maven's resolved graph API may also fetch artifacts. The guard makes no separate HTTP requests and adds no repositories to consumer builds. The examples/tests explicitly use Maven Central. Offline mode does not bypass missing caches. Guard reports include sanitized exception summaries, bounded to five causes and 300 characters per message before escaping. URL userinfo and common named secrets are redacted, including Basic/Bearer authorization, quoted values, XML elements with attributes, CDATA, comments or child markup (up to the element's closing tag), and dotted keys such as `repository.password:value` or `repo.DBPassword:value`; dependency coordinates such as `io.jsonwebtoken:jjwt-api:0.12.6` stay readable. Custom secret formats may not be recognized; keep them out of exception messages. Use the build tool's own diagnostics to troubleshoot.
 
 ### Build and contribute
 
@@ -277,7 +279,7 @@ Both Gradle DSLs cover native platform/enforcedPlatform, exact strict overrides,
 non-exact BOM requests, rule selection, allowed drift and stale exceptions. The Spring 6/Jakarta case requests
 `spring-core` and `jakarta.servlet-api` without pinning their versions; it checks BOM resolution, not framework/EE runtime behavior.
 Maven covers imported/parent BOMs, direct/managed/transitive overrides and ambiguity, plus frozen synthetic 3.5.16-qualified
-snapshot BOMs. Snapshot alias/timestamp/classifier tests do not exercise public Boot snapshot releases.
+BOMs that manage snapshots, and a synthetic snapshot Boot BOM that must report `UNKNOWN`. Snapshot alias/timestamp/classifier tests do not exercise public Boot snapshot releases.
 Expected Boot 3 managed versions come from native BOM resolution; assertions do not hardcode unread BOM values.
 A separate Maven adapter unit suite uses native Resolver node objects to test traversal limits without publishing 20,000 artifacts. Gradle uses TestKit's plugin
 classpath; consumer examples use a composite build. Current source inventory is recorded below and checked by
@@ -287,11 +289,11 @@ The review-round changes have only been reviewed statically; source counts do no
 
 | Suite | Source cases |
 | --- | ---: |
-| Core | 50 |
-| Maven adapter | 6 |
-| Python Maven integrations | 43 |
+| Core | 54 |
+| Maven adapter | 7 |
+| Python Maven integrations | 44 |
 | Gradle integrations | 64 |
-| Total | 163 |
+| Total | 169 |
 
 Separate from this table, `scripts/verify_real_projects.py` adds 7 opt-in cases and
 `scripts/test_verify_real_projects.py` adds 12 harness-only cases. The opt-in runner passed on one Windows host (5 Maven and 2 Gradle projects); these cases are not part of the table above.
@@ -331,6 +333,7 @@ and remaining limitations are in [VERIFICATION.md](VERIFICATION.md).
 checkout นี้ build เวอร์ชัน **0.1.1-SNAPSHOT** (`io.github.sunjirapath.bootbomguard`) ตัวอย่าง Maven ใช้เวอร์ชันที่ติดตั้งจาก source นี้
 หากจะใช้ release ต้องตรวจสอบว่ามีใน Maven Central ก่อน แล้วเปลี่ยนเวอร์ชันใน plugin declaration และ full goal ให้ตรงกัน คำแนะนำนี้ไม่ได้ยืนยันสถานะการเผยแพร่
 ตัวอย่าง Gradle ใช้ local composite build จาก source โดยไม่อาศัย Plugin Portal
+**build นี้ไม่ได้เผยแพร่ Gradle plugin** เพราะไม่มี publishing configuration สำหรับ Gradle plugin และ release profile อัปโหลดเฉพาะ Maven artifact ขั้นตอน release อยู่ใน [RELEASING.md](RELEASING.md)
 ปลั๊กอินตั้งเป้า runtime **Java 17+** โดยเพิ่ม fixture ของ Boot **3.5.16** ควบคู่กับ **4.0.0 / 4.0.1** และ **4.1.0** (เฉพาะกรณี BOM กำกวม)
 รอบนี้ยังไม่ได้รัน build หรือ test ของ 3.5.16 และ Java 17 จึงยังไม่ยืนยันว่าผ่าน ไม่อ้างรองรับ **3.0–3.4, 2.x**, เวอร์ชันอื่นที่ไม่ได้ทดสอบ หรือความเข้ากันได้ขณะรันแอป
 หลักฐานที่เคยรันใช้ JDK 21, Maven 3.9.16 / 3.10.0 และ Gradle 8.14.3 / 9.8.2 ส่วน Maven 4.0.0-rc-7 เป็น preview เท่านั้น

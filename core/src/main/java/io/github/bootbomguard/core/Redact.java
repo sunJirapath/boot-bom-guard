@@ -11,8 +11,14 @@ public final class Redact {
     private static final Pattern BARE_USERINFO = Pattern.compile("(^|[\\s=(\\[])[^\\s/:@=(\\[]++:[^\\s/@]*+@");
     private static final Pattern URL = Pattern.compile(
             "(?i)(?<![a-z0-9+.-])(?:(?:[a-z][a-z0-9+.-]*:)?//|\\*{3}@)[^\\s<>\"']+");
+    // Start tags may carry attributes; a quoted value may contain '>' or "/>", and a lone quote is treated as text.
+    // The value runs to the element's own closing tag (or the end), over CDATA, comments, processing instructions
+    // and child elements. A nested element of the same name ends the value early (regular expressions cannot count).
     private static final Pattern XML_SECRET = Pattern.compile(
-            "(?is)(<(?:password|passwd|token|secret|authorization|api[-_]?key)[\\w-]*>)[^<]*");
+            "(?is)(<((?:password|passwd|token|secret|authorization|api[-_]?key)[\\w-]*+)"
+                    + "(?:\\s(?:[^<>\"']++|\"[^\"<]*+\"|'[^'<]*+'|[\"'])*+)?(?<!/)>)"
+                    + "(?:<!\\[CDATA\\[(?:[^\\]]++|\\](?!\\]>))*+(?:\\]\\]>|\\z)|<!--(?:[^-]++|-(?!->))*+(?:-->|\\z)"
+                    + "|[^<]++|<(?!/\\2[\\s>]))*+");
     // Unterminated quoted values consume the rest of the message rather than expose a secret suffix.
     private static final Pattern SECRET = Pattern.compile(
             "(?is)(?<![\\w-])((?=[\\w-]*(?:password|passwd|token|secret|authorization|bearer|api[-_]?key))[\\w-]++)[\"']?\\s*(?:[=:]\\s*|\\s+(?=(?:basic|bearer)\\s+)|(?<=basic)\\s+|(?<=bearer)\\s+)"
@@ -22,10 +28,12 @@ public final class Redact {
     // Groups: 1 = group id, 2 = colon version, 3 = space-separated version.
     private static final Pattern COORDINATE = Pattern.compile(
             "(?<![\\w.-])([\\w-]+(?:\\.[\\w-]+)+):[\\w.-]+(?::([\\w.-]+)|\\s+([\\w.-]+))?");
-    // A credential word standing alone in a key: preceded by the key start, '-', '_', a digit or a camelCase change.
+    // A credential word standing alone in a key: preceded by the key start, '-', '_', a digit or a camelCase change,
+    // including one after an acronym (DBPassword, APIToken).
     // Digits followed by lowercase letters make a different name (password4j); trailing digits alone do not (password2).
     private static final Pattern SECRET_WORD = Pattern.compile(
-            "(?:^|(?<=[-_0-9])|(?<=[a-z])(?=[A-Z]))(?i:password|passwd|token|secret|authorization|bearer|api[-_]?key)(?i:s)?"
+            "(?:^|(?<=[-_0-9])|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z]))"
+                    + "(?i:password|passwd|token|secret|authorization|bearer|api[-_]?key)(?i:s)?"
                     + "(?![a-z])(?![0-9]++[a-z])");
     private static final Pattern WHITESPACE = Pattern.compile("(?U)\\s+");
 

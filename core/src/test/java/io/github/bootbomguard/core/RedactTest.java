@@ -184,6 +184,52 @@ class RedactTest {
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertEquals(expected, Redact.text(input)));
     }
 
+    @Test void redactsXmlSecretsWithAttributesCdataAndComments() {
+        String[][] cases = {
+                {"<password encrypted=\"false\">attrCredential</password>", "<password encrypted=\"false\">***</password>"},
+                {"<password><![CDATA[cdataCredential]]></password>", "<password>***</password>"},
+                {"<token><![CDATA[a<b]]>tailCredential</token>", "<token>***</token>"},
+                {"<apiKey><!-- note -->commentCredential</apiKey>", "<apiKey>***</apiKey>"},
+                {"<secret><![CDATA[openCredential", "<secret>***"},
+                {"<password/> <passwordHint>visible</passwordHint>", "<password/> <passwordHint>***</passwordHint>"},
+                {"<password/> visible", "<password/> visible"}
+        };
+        for (String[] testCase : cases) assertEquals(testCase[1], Redact.text(testCase[0]), testCase[0]);
+    }
+
+    @Test void unterminatedXmlSecretMarkupStaysLinear() {
+        for (String input : new String[]{
+                "<password ".repeat(50_000),
+                "<password><![CDATA[" + "]".repeat(100_000),
+                "<password><!--" + "-".repeat(100_000),
+                "<password a=\"" + "x".repeat(100_000)})
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Redact.text(input));
+    }
+
+    @Test void quotedAttributesAndInteriorMarkupDoNotExposeXmlSecrets() {
+        String[][] cases = {
+                {"<password hint=\"/>\">quotedCredential</password> visible", "<password hint=\"/>\">***</password> visible"},
+                {"<password hint='/>'>quotedCredential</password> visible", "<password hint='/>'>***</password> visible"},
+                {"<password><?p?>piCredential</password>", "<password>***</password>"},
+                {"<token><value>childCredential</value></token> visible", "<token>***</token> visible"},
+                {"<password a=\">loneQuoteCredential</password>", "<password a=\">***</password>"},
+                {"<secret>openCredential <b>more", "<secret>***"},
+                {"<password hint=\"x\"/> visible", "<password hint=\"x\"/> visible"}
+        };
+        for (String[] testCase : cases) assertEquals(testCase[1], Redact.text(testCase[0]), testCase[0]);
+        for (String input : new String[]{
+                "<password a=\"".repeat(30_000),
+                "<password>" + "</password".repeat(30_000),
+                "<token>" + "<".repeat(100_000)})
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Redact.text(input));
+    }
+
+    @Test void acronymPrefixedCredentialKeysAreNotExemptedAsCoordinates() {
+        assertEquals("repository.DBPassword=***", Redact.text("repository.DBPassword:repoCredential"));
+        assertEquals("repo.APIToken=***", Redact.text("repo.APIToken:repoCredential"));
+        assertEquals("com.example.APITokenizer:artifact:1.0", Guard.safe("com.example.APITokenizer:artifact:1.0"));
+    }
+
     private static final class CyclicException extends Exception {
         private Throwable next;
 

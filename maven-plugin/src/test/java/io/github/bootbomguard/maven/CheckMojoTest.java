@@ -116,6 +116,43 @@ class CheckMojoTest {
         }
     }
 
+    @Test void snapshotBomFailsClosedBecauseTheImportedBuildIsUnknown() throws Exception {
+        // The source model ID names the logical snapshot even when a timestamped build was imported; a BOM POM that
+        // declares a timestamped version is a snapshot as well.
+        for (String version : List.of("4.0.0-SNAPSHOT", "3.5.17-SNAPSHOT", "4.1.0-M1-SNAPSHOT", "4.0.0-20261024.010203-1")) {
+            var source = new InputSource();
+            source.setModelId("org.springframework.boot:spring-boot-dependencies:" + version);
+            var dependency = new org.apache.maven.model.Dependency();
+            dependency.setGroupId("org.slf4j");
+            dependency.setArtifactId("slf4j-api");
+            dependency.setVersion("2.0.17");
+            dependency.setLocation("version", new InputLocation(1, 1, source));
+            var management = new DependencyManagement();
+            management.addDependency(dependency);
+            var project = new MavenProject();
+            project.getModel().setDependencyManagement(management);
+            for (boolean strict : List.of(false, true)) {
+                var mojo = new CheckMojo();
+                var projectField = CheckMojo.class.getDeclaredField("project");
+                projectField.setAccessible(true);
+                projectField.set(mojo, project);
+                var strictField = CheckMojo.class.getDeclaredField("failOnDrift");
+                strictField.setAccessible(true);
+                strictField.setBoolean(mojo, strict);
+                var output = new StringBuilder();
+                mojo.setLog(new SystemStreamLog() {
+                    @Override public void warn(CharSequence content) { output.append(content); }
+                });
+                if (strict) assertThrows(MojoFailureException.class, mojo::execute);
+                else assertDoesNotThrow(mojo::execute);
+                assertTrue(output.toString().contains("UNKNOWN Unsupported snapshot Spring Boot BOM " + version), output.toString());
+                assertFalse(output.toString().contains("PASS checked="), output.toString());
+                // Rejected before resolution: no resolver is injected, so reaching it would report a resolution failure.
+                assertFalse(output.toString().contains("resolution failed"), output.toString());
+            }
+        }
+    }
+
     private static DefaultDependencyNode node(String name) {
         return new DefaultDependencyNode(new Dependency(new DefaultArtifact("guard.fixture", name, "jar", "1"), "compile"));
     }

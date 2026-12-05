@@ -22,6 +22,8 @@ Use the built `MavenProject` for effective dependency management and its `InputL
 
 For selected comparable snapshot coordinates, resolve the pristine BOM version and effective managed version with the existing Resolver session before equality comparison and origin classification. Preserve the artifact type/classifier and explicit timestamps; stripping timestamps would hide older pinned snapshots. Unresolvable expected snapshots retain the existing sanitized incomplete-analysis behavior.
 
+A snapshot Boot BOM itself is rejected as `UNKNOWN` before resolution, using Resolver's snapshot test (an `X-SNAPSHOT` suffix or a timestamped version). The source model ID records the version the BOM POM declares, normally the logical `X-SNAPSHOT` version even when a pinned timestamped build was imported, so resolving that alias again could build the baseline from a different snapshot than the one Maven imported. The imported file location is not used to recover the build; release BOMs are the supported input.
+
 Primary references:
 
 - [MavenProject API](https://maven.apache.org/ref/3.9.0/apidocs/org/apache/maven/project/MavenProject.html)
@@ -51,3 +53,4 @@ Primary references:
 - Maven verbose conflict losers are excluded from actual resolved dependencies.
 - Gradle substitutions cannot silently remove a managed module from comparison.
 - Allowlist reasons are mandatory and control characters are escaped in reports.
+- Maven snapshot Boot BOMs report `UNKNOWN` instead of comparing against a re-resolved snapshot alias.
