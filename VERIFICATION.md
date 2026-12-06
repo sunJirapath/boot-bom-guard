@@ -138,7 +138,7 @@ The current source inventory is in README; all execution evidence below applies 
 
 ## Round 2 P1 regressions, 2026-11-14
 
-- F1: source-install Maven examples and the full goal use the checkout's `0.1.1-SNAPSHOT`; publication is not inferred from tags, release scaffolding or historical source-install checks. Added `test_readme_source_install_coordinates_match_checkout`; the Round 1 strict-property test now uses the README version without replacing it.
+- F1: source-install Maven examples and the full goal use the checkout's `0.2.0`; publication is not inferred from tags, release scaffolding or historical source-install checks. Added `test_readme_source_install_coordinates_match_checkout`; the Round 1 strict-property test now uses the README version without replacing it.
 - F4: shared redaction handles Basic authorization and quoted secrets, including escapes and unterminated quotes. Added `redactsBasicAuthorizationAndQuotedSecrets` and `redactsEscapedAndUnterminatedQuotedSecrets` for both adapters' shared reporting path.
 - F5: non-exact Boot BOM requests and rule-selected modules produce incomplete analysis. Added `rangeRequestedBomHasExplicitContract` (range, dynamic and latest selectors against frozen local metadata) and `sameModuleVersionSubstitutionCannotPassAnAlignedGraph`; both check warning diagnostics and strict failure. Exact native conflict resolution remains supported. All populated required/strict/preferred selectors are checked for exactness.
 
