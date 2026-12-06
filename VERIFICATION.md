@@ -1,5 +1,15 @@
 # Verification
 
+## Post-merge review 2, 2026-12-06
+
+A second Codex review of `main` (`06db296`) led to three redaction fixes: linear-time separator matching (P2),
+namespace-prefixed XML secret elements, and Resolver `group:artifact:jar:version` coordinates staying readable (P3).
+Local run on the fix branch (Windows 11, isolated Maven repository): `mvn -B -ntp install` on JDK 17.0.21 and on
+JDK 21.0.11 ran 57 core and 7 Maven adapter tests; `python scripts/verify_maven.py` ran 44; `python -m unittest
+discover -s scripts -p test_verify_real_projects.py` ran 13; `gradlew check` (8.14.3) ran 57 core and 65 TestKit
+tests; `python scripts/verify_install.py --gradle <8.14.3>` passed 10 commands. No failures, errors or skips.
+Maven 3.10.0 / 4.0.0-rc-7, Gradle 9.8.2, Linux and macOS were not run locally, nor were the opt-in real projects.
+
 ## Current status, 2026-12-05 (Codex review hardening)
 
 The older sections below are kept as history. Their "not executed" and "static review only" notes describe

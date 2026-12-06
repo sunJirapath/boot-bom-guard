@@ -249,7 +249,7 @@ These codes describe standalone guard invocations when the build tool reaches th
 
 ### Resolution and security
 
-All resolution uses each build tool's configured repositories, mirrors, credentials and offline mode. Running the task may fetch BOM metadata, imported BOMs and dependency metadata; Maven's resolved graph API may also fetch artifacts. The guard makes no separate HTTP requests and adds no repositories to consumer builds. The examples/tests explicitly use Maven Central. Offline mode does not bypass missing caches. Guard reports include sanitized exception summaries, bounded to five causes and 300 characters per message before escaping. URL userinfo and common named secrets are redacted, including Basic/Bearer authorization, quoted values, XML elements with attributes, CDATA, comments or child markup (up to the element's closing tag), and dotted keys such as `repository.password:value` or `repo.DBPassword:value`; dependency coordinates such as `io.jsonwebtoken:jjwt-api:0.12.6` stay readable. Custom secret formats may not be recognized; keep them out of exception messages. Use the build tool's own diagnostics to troubleshoot.
+All resolution uses each build tool's configured repositories, mirrors, credentials and offline mode. Running the task may fetch BOM metadata, imported BOMs and dependency metadata; Maven's resolved graph API may also fetch artifacts. The guard makes no separate HTTP requests and adds no repositories to consumer builds. The examples/tests explicitly use Maven Central. Offline mode does not bypass missing caches. Guard reports include sanitized exception summaries, bounded to five causes and 300 characters per message before escaping. URL userinfo and common named secrets are redacted, including Basic/Bearer authorization, quoted values, XML elements, including namespace-prefixed ones (`<cfg:password>`), with attributes, CDATA, comments or child markup (up to the element's closing tag), and dotted keys such as `repository.password:value` or `repo.DBPassword:value`; dependency coordinates such as `io.jsonwebtoken:jjwt-api:0.12.6`, and Resolver's `group:artifact:jar:version` form, stay readable. Custom secret formats may not be recognized; keep them out of exception messages. Use the build tool's own diagnostics to troubleshoot.
 
 ### Build and contribute
 
@@ -290,11 +290,11 @@ Source counts alone do not establish passing tests.
 
 | Suite | Source cases |
 | --- | ---: |
-| Core | 54 |
+| Core | 57 |
 | Maven adapter | 7 |
 | Python Maven integrations | 44 |
 | Gradle integrations | 65 |
-| Total | 170 |
+| Total | 173 |
 
 Separate from this table, `scripts/verify_real_projects.py` adds 7 opt-in cases and
 `scripts/test_verify_real_projects.py` adds 13 harness-only cases; CI runs the harness-only cases in the `verify` jobs.
