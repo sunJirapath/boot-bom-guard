@@ -21,7 +21,7 @@ optional CI failure · Maven, Gradle Groovy DSL and Gradle Kotlin DSL.
 
 ### Install
 
-This checkout builds **0.1.1-SNAPSHOT** (`io.github.sunjirapath.bootbomguard`). The Maven examples below
+This checkout builds **0.1.1** (`io.github.sunjirapath.bootbomguard`). The Maven examples below
 use that source-installed version. To use a released artifact instead, first verify its availability in Maven
 Central and use its version in both the plugin declaration and full goal coordinate. Remote publication is not
 verified by these source-install instructions; a Git tag or release profile alone does not establish it.
@@ -39,7 +39,7 @@ The wrapper pins Gradle 8.14.3 with a distribution checksum. Maven requires 3.9.
 Maven 4.0.0-rc-7 has historical full-suite results as preview compatibility, without a stable Maven 4 support guarantee.
 See [VERIFICATION.md](VERIFICATION.md) for exact commands and test coverage.
 
-Build and install the Maven plugin and its core dependency as `0.1.1-SNAPSHOT` from the repository root:
+Build and install the Maven plugin and its core dependency as `0.1.1` from the repository root:
 
 ```sh
 mvn -B -ntp install
@@ -90,7 +90,7 @@ Use a Spring Boot parent or import its BOM. Declare the guard under **build/plug
     <plugin>
       <groupId>io.github.sunjirapath.bootbomguard</groupId>
       <artifactId>boot-bom-guard-maven-plugin</artifactId>
-      <version>0.1.1-SNAPSHOT</version>
+      <version>0.1.1</version>
       <configuration>
         <exceptions>
           <exception>
@@ -114,7 +114,7 @@ mvn --offline boot-bom-guard:check
 a literal POM value overrides that switch.
 
 Alternatively use the full goal coordinate, without prefix lookup:
-`mvn io.github.sunjirapath.bootbomguard:boot-bom-guard-maven-plugin:0.1.1-SNAPSHOT:check`.
+`mvn io.github.sunjirapath.bootbomguard:boot-bom-guard-maven-plugin:0.1.1:check`.
 An execution bound to `verify` is optional; the guard does not run until invoked/bound. Configure the exception only when you intend to accept that dependency's drift.
 
 Maven uses effective dependency-management source locations to identify the BOM, including inherited Boot parents and active profile imports. Shadowed raw imports do not create false ambiguity. A clean, separately built effective Boot BOM supplies the baseline, so a consumer's `slf4j.version` property cannot overwrite the expected version. The selected dependency graph includes direct and transitive project dependencies across Maven scopes, preserving artifact type/classifier; build-plugin dependencies are excluded.
@@ -336,7 +336,7 @@ and remaining limitations are in [VERIFICATION.md](VERIFICATION.md).
 
 ### ติดตั้ง
 
-checkout นี้ build เวอร์ชัน **0.1.1-SNAPSHOT** (`io.github.sunjirapath.bootbomguard`) ตัวอย่าง Maven ใช้เวอร์ชันที่ติดตั้งจาก source นี้
+checkout นี้ build เวอร์ชัน **0.1.1** (`io.github.sunjirapath.bootbomguard`) ตัวอย่าง Maven ใช้เวอร์ชันที่ติดตั้งจาก source นี้
 หากจะใช้ release ต้องตรวจสอบว่ามีใน Maven Central ก่อน แล้วเปลี่ยนเวอร์ชันใน plugin declaration และ full goal ให้ตรงกัน คำแนะนำนี้ไม่ได้ยืนยันสถานะการเผยแพร่
 ตัวอย่าง Gradle ใช้ local composite build จาก source โดยไม่อาศัย Plugin Portal
 **build นี้ไม่ได้เผยแพร่ Gradle plugin** เพราะไม่มี publishing configuration สำหรับ Gradle plugin และ release profile อัปโหลดเฉพาะ Maven artifact ขั้นตอน release อยู่ใน [RELEASING.md](RELEASING.md)
