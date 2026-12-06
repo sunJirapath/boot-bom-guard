@@ -546,6 +546,88 @@ class MavenSnapshotIntegrationTest(unittest.TestCase):
         self.guard("mixed", strict=True, expected_exit=1)
 
 
+class MavenSnapshotBomIntegrationTest(unittest.TestCase):
+    """Maven records an imported snapshot BOM only by its logical -SNAPSHOT version."""
+
+    def test_snapshot_boot_bom_fails_closed_for_pinned_and_alias_imports(self):
+        with tempfile.TemporaryDirectory(prefix="bbg-snapshot-bom-") as temporary:
+            root = pathlib.Path(temporary)
+            repository = root / "repository"
+            identity = uuid.uuid4().hex
+            group = "guard.snapshot.bom." + identity
+            base = "4.0.0-bbg" + identity + "-SNAPSHOT"
+            older, newer = (base[:-len("SNAPSHOT")] + stamp for stamp in ("20261024.010203-1", "20261025.010203-2"))
+
+            def dependency(version):
+                return ('<dependency><groupId>' + group + '</groupId><artifactId>library</artifactId>'
+                        '<version>' + version + '</version></dependency>')
+
+            def write(folder, name, content):
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / name).write_text(content, encoding="utf-8")
+
+            for version in ("1.0", "2.0"):
+                folder = repository / group.replace(".", "/") / "library" / version
+                write(folder, "library-" + version + ".pom", '<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>'
+                      '<groupId>' + group + '</groupId><artifactId>library</artifactId><version>' + version + '</version></project>')
+                with zipfile.ZipFile(folder / ("library-" + version + ".jar"), "w") as jar:
+                    jar.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n")
+            # The pinned older build manages 1.0; the newer build behind the alias manages the consumer's 2.0.
+            bom = repository / "org/springframework/boot/spring-boot-dependencies" / base
+            for build, managed in ((older, "1.0"), (newer, "2.0")):
+                write(bom, "spring-boot-dependencies-" + build + ".pom",
+                      '<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>'
+                      '<groupId>org.springframework.boot</groupId><artifactId>spring-boot-dependencies</artifactId>'
+                      '<version>' + base + '</version><packaging>pom</packaging><dependencyManagement><dependencies>'
+                      + dependency(managed) + '</dependencies></dependencyManagement></project>')
+            write(bom, "maven-metadata.xml",
+                  '<metadata><groupId>org.springframework.boot</groupId><artifactId>spring-boot-dependencies</artifactId>'
+                  '<version>' + base + '</version><versioning><snapshot><timestamp>20261025.010203</timestamp>'
+                  '<buildNumber>2</buildNumber></snapshot><lastUpdated>20261025010203</lastUpdated><snapshotVersions>'
+                  '<snapshotVersion><extension>pom</extension><value>' + newer + '</value><updated>20261025010203</updated>'
+                  '</snapshotVersion></snapshotVersions></versioning></metadata>')
+            for file in list(repository.rglob("*")):
+                if file.is_file():
+                    file.with_name(file.name + ".sha1").write_text(hashlib.sha1(file.read_bytes()).hexdigest(), encoding="ascii")
+            profiles = "".join(
+                '<profile><id>' + profile + '</id><dependencyManagement><dependencies><dependency>'
+                '<groupId>org.springframework.boot</groupId><artifactId>spring-boot-dependencies</artifactId>'
+                '<version>' + version + '</version><type>pom</type><scope>import</scope></dependency>'
+                '</dependencies></dependencyManagement></profile>'
+                for profile, version in (("pinned", older), ("alias", base)))
+            pom = root / "pom.xml"
+            pom.write_text(
+                '<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>'
+                '<groupId>guard.fixture</groupId><artifactId>snapshot-bom-consumer</artifactId><version>1</version>'
+                '<repositories><repository><id>bbg-snapshot-bom</id><url>' + repository.as_uri() + '</url>'
+                '<snapshots><enabled>true</enabled></snapshots></repository></repositories>'
+                '<dependencies>' + dependency("2.0") + '</dependencies><profiles>' + profiles + '</profiles></project>',
+                encoding="utf-8")
+
+            def maven(goal, profile, strict=False, offline=OFFLINE):
+                args = [MAVEN, "-B", "-ntp", "-f", str(pom), goal, "-P" + profile]
+                if strict:
+                    args.append("-DbootBomGuard.failOnDrift=true")
+                if offline:
+                    args.append("--offline")
+                return subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                      encoding="utf-8", errors="replace", timeout=180)
+
+            for profile in ("pinned", "alias"):
+                # File repositories need online Resolver mode once; the frozen metadata is never refreshed remotely.
+                native = maven("org.apache.maven.plugins:maven-dependency-plugin:3.10.0:resolve", profile, offline=False)
+                self.assertEqual(0, native.returncode, native.stdout)
+                for strict in (False, True):
+                    with self.subTest(profile=profile, strict=strict):
+                        run = maven("io.github.sunjirapath.bootbomguard:boot-bom-guard-maven-plugin:0.1.1-SNAPSHOT:check",
+                                    profile, strict)
+                        self.assertEqual(int(strict), run.returncode, run.stdout)
+                        self.assertIn("UNKNOWN Unsupported snapshot Spring Boot BOM " + base, run.stdout)
+                        self.assertNotIn("PASS checked=", run.stdout)
+                        if strict:
+                            self.assertIn("policy failed", run.stdout)
+
+
 class MavenTransportIntegrationTest(unittest.TestCase):
     def test_native_mirror_and_basic_auth_keep_the_same_bom_policy(self):
         with tempfile.TemporaryDirectory(prefix="bbg-mirror-") as temporary:

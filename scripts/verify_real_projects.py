@@ -17,6 +17,7 @@ import unittest
 import urllib.parse
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from xml.parsers import expat
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 COORDINATE = "org.slf4j:slf4j-api"
@@ -113,10 +114,19 @@ def manifest_projects(directory):
     return result
 
 
+def forbid_declaration(*_):
+    raise ValueError("Oversized POM or forbidden XML declaration")
+
+
 def pom(path):
     data = path.read_bytes()
     if len(data) > 8_000_000 or re.search(br"<!\s*(?:DOCTYPE|ENTITY)\b", data, re.I):
         raise ValueError("Oversized POM or forbidden XML declaration")
+    # The byte check cannot see UTF-16 or other non-ASCII-compatible encodings; expat reports declarations after
+    # decoding, before any entity is expanded. Parser errors (e.g. unsupported encodings) propagate and fail closed.
+    guard = expat.ParserCreate()
+    guard.StartDoctypeDeclHandler = guard.EntityDeclHandler = forbid_declaration
+    guard.Parse(data, True)
     root = ET.fromstring(data, parser=ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)))
     namespace = root.tag.partition("}")[0] + "}" if root.tag.startswith("{") else ""
     return root, namespace

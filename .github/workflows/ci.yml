@@ -50,6 +50,8 @@ jobs:
 
       - run: mvn -B -ntp install
       - run: python3 scripts/verify_maven.py
+      # Real-project runner harness only: no native builds, no network, no opt-in projects.
+      - run: python3 -m unittest discover -s scripts -p test_verify_real_projects.py -v
       - name: Install Gradle ${{ matrix.gradle }}
         env:
           GRADLE_VERSION: ${{ matrix.gradle }}

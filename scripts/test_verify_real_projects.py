@@ -83,6 +83,19 @@ class RealProjectHarnessSecurityTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "forbidden"):
             real.pom(path)
 
+    def test_utf16_xml_entity_expansion_attack_is_rejected(self):
+        # Kills relying on the byte pattern alone: UTF-16 hides "<!DOCTYPE" from it, and expat would expand &x;.
+        path = self.directory / "pom.xml"
+        attack = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE project [<!ENTITY x "expansion">]><project>&x;</project>'
+        for encoding in ("utf-16", "utf-16-be", "utf-16-le"):
+            path.write_bytes(attack.encode(encoding))
+            with self.subTest(encoding=encoding), self.assertRaisesRegex(ValueError, "forbidden"):
+                real.pom(path)
+        path.write_bytes('<?xml version="1.0" encoding="UTF-16"?><project><artifactId>plain</artifactId></project>'
+                         .encode("utf-16"))
+        root, namespace = real.pom(path)
+        self.assertEqual("plain", root.findtext(namespace + "artifactId"))
+
     def test_oversized_and_malformed_manifest_and_pom_attacks_are_rejected(self):
         # Kills removing input bounds or accepting malformed manifest JSON before a project copy.
         manifest = self.directory / "MANIFEST.json"

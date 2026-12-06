@@ -6,9 +6,10 @@ The main agent owned contracts, both adapters and integration. Three bounded `gp
 
 Both adapters share `Guard.supportedBootVersion` for parseable exact Boot 3/4 version gating. The compatibility scope
 is Boot 3.5.x and 4.x BOM drift analysis, with exact real BOM fixture versions 3.5.16, 4.0.0, 4.0.1 and 4.1.0
-(4.1.0 only for ambiguity). Boot 3.0–3.4 and 2.x are not claimed. Core and both adapters compile for Java 17;
-Gradle tests retain the build JVM's Java major. The Boot 3/Java 17 additions are statically reviewed only;
-see [VERIFICATION.md](VERIFICATION.md) for execution limits. Framework/Jakarta dependency resolution does not prove application runtime compatibility.
+(4.1.0 only for ambiguity). The gate accepts exact Boot 3.0–3.4 versions too, but they are not claimed: no fixture
+covers them. Boot 2.x is rejected. Core and both adapters compile for Java 17; Gradle tests retain the build JVM's
+Java major. Hosted CI has executed the Boot 3/Java 17 additions;
+see [VERIFICATION.md](VERIFICATION.md) for the runs and remaining limits. Framework/Jakarta dependency resolution does not prove application runtime compatibility.
 
 Core accepts exact expected versions and selected resolved coordinates, with adapter-produced evidence. It performs equality comparison, applies exact-coordinate exceptions, and formats sorted diagnostics. It has no build-tool imports. Version ordering, mediation, platform semantics and model interpolation belong to adapters/native APIs.
 
@@ -21,6 +22,8 @@ Scope includes three build modules, plugin entry points/configuration, core test
 Use the built `MavenProject` for effective dependency management and its `InputLocation` source model IDs for selected Boot BOM provenance. Rebuild the resolved pristine BOM with `ProjectBuilder`, clearing consumer properties/profiles. Use `ProjectDependenciesResolver` for the actual graph and omit verbose conflict losers. Traverse breadth-first with an explicit queue to avoid adapter stack growth and preserve shortest direct paths for shared nodes. Preserve native type/classifier distinctions through the artifact type registry. Raw parent/import/profile scanning would reimplement model merging and mistake shadowed imports for selected BOMs.
 
 For selected comparable snapshot coordinates, resolve the pristine BOM version and effective managed version with the existing Resolver session before equality comparison and origin classification. Preserve the artifact type/classifier and explicit timestamps; stripping timestamps would hide older pinned snapshots. Unresolvable expected snapshots retain the existing sanitized incomplete-analysis behavior.
+
+A snapshot Boot BOM itself is rejected as `UNKNOWN` before resolution, using Resolver's snapshot test (an `X-SNAPSHOT` suffix or a timestamped version). The source model ID records the version the BOM POM declares, normally the logical `X-SNAPSHOT` version even when a pinned timestamped build was imported, so resolving that alias again could build the baseline from a different snapshot than the one Maven imported. The imported file location is not used to recover the build; release BOMs are the supported input.
 
 Primary references:
 
@@ -51,3 +54,4 @@ Primary references:
 - Maven verbose conflict losers are excluded from actual resolved dependencies.
 - Gradle substitutions cannot silently remove a managed module from comparison.
 - Allowlist reasons are mandatory and control characters are escaped in reports.
+- Maven snapshot Boot BOMs report `UNKNOWN` instead of comparing against a re-resolved snapshot alias.

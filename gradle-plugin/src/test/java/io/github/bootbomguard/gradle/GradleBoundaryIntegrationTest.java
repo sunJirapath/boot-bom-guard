@@ -94,6 +94,31 @@ class GradleBoundaryIntegrationTest {
         assertTrue(failure.contains("policy failed"), failure);
     }
 
+    @Test void snapshotAliasMatchesBomSnapshotAndPinnedOlderBuildIsDrift() throws Exception {
+        // Gradle compares module versions: a 1.0-SNAPSHOT request reports 1.0-SNAPSHOT, the same string the BOM manages.
+        platform(dependency("library", "1.0-SNAPSHOT"));
+        Path snapshot = Files.createDirectories(directory.resolve("repository/guard/boundary/library/1.0-SNAPSHOT"));
+        for (String build : List.of("1.0-20261024.010203-1", "1.0-20261025.010203-2"))
+            Files.writeString(snapshot.resolve("library-" + build + ".pom"), "<project><modelVersion>4.0.0</modelVersion>"
+                    + "<groupId>guard.boundary</groupId><artifactId>library</artifactId><version>1.0-SNAPSHOT</version></project>");
+        Files.writeString(snapshot.resolve("maven-metadata.xml"), """
+                <metadata><groupId>guard.boundary</groupId><artifactId>library</artifactId><version>1.0-SNAPSHOT</version>
+                <versioning><snapshot><timestamp>20261025.010203</timestamp><buildNumber>2</buildNumber></snapshot>
+                <lastUpdated>20261025010203</lastUpdated><snapshotVersions><snapshotVersion><extension>pom</extension>
+                <value>1.0-20261025.010203-2</value><updated>20261025010203</updated></snapshotVersion></snapshotVersions>
+                </versioning></metadata>
+                """);
+        consumer("implementation 'guard.boundary:library:1.0-SNAPSHOT'", "", "url = uri('repository')");
+        String aligned = run(false, false, "-Pstrict");
+        assertTrue(aligned.contains("NATIVE_UNRESOLVED_COUNT=0"), aligned);
+        assertTrue(aligned.contains("PASS checked=1 drift=0 unknown=0"), aligned);
+        Path build = directory.resolve("build.gradle");
+        Files.writeString(build, Files.readString(build).replace("guard.boundary:library:1.0-SNAPSHOT", "guard.boundary:library:1.0-20261024.010203-1"));
+        String pinned = run(true, false, "-Pstrict");
+        assertTrue(pinned.contains("DRIFT guard.boundary:library expected=1.0-SNAPSHOT resolved=1.0-20261024.010203-1"), pinned);
+        assertTrue(pinned.contains("policy failed"), pinned);
+    }
+
     private String run(boolean failure, boolean localHttp, String... flags) {
         return runTask("bootBomGuard", failure, localHttp, flags);
     }

@@ -142,6 +142,99 @@ class RedactTest {
         assertTimeoutPreemptively(Duration.ofSeconds(2), () -> assertEquals(input, Redact.text(input)));
     }
 
+    @Test void dottedCredentialKeysAreNotExemptedAsCoordinates() {
+        assertEquals("RuntimeException: Could not transfer: repository.password=***",
+                Redact.cause(new RuntimeException("Could not transfer: repository.password:repoCredential1")));
+        String[][] cases = {
+                {"repository.password:secret", "repository.password=***"},
+                {"x.token:abc", "x.token=***"},
+                {"repo.db-password:dbCredential:1.0", "repo.db-password=***"},
+                {"github.accessToken:ghCredential", "github.accessToken=***"},
+                {"nexus.apiKey:apiCredential 1.0", "nexus.apiKey=*** 1.0"},
+                {"com.example:password:artifactCredential", "com.example:password=***"},
+                {"repository.2password:repoCredential1", "repository.2password=***"},
+                {"repo.password2:repoCredential1", "repo.password2=***"}
+        };
+        for (String[] testCase : cases) assertEquals(testCase[1], Redact.text(testCase[0]), testCase[0]);
+        for (String word : new String[]{"password", "passwd", "token", "secret", "authorization", "bearer", "api-key"})
+            assertEquals("repository.oauth2" + word + "=***", Redact.text("repository.oauth2" + word + ":repoCredential1"));
+    }
+
+    @Test void genuineCoordinatesWithSecretLikeSegmentsStayReadable() {
+        for (String coordinate : new String[]{
+                "org.springframework.boot:spring-boot-dependencies:3.5.0",
+                "io.jsonwebtoken:jjwt-api:0.12.6",
+                "io.jsonwebtoken:jjwt-api 0.12.6",
+                "com.amazonaws.secretsmanager:aws-secretsmanager-jdbc:2.0.2",
+                "org.springframework.security:spring-security-token:2.3.4",
+                "com.password4j:password4j:1.8.2",
+                "Unresolved Boot-managed baseline for com.password4j:password4j",
+                "Unresolved Boot-managed baseline for io.jsonwebtoken:jjwt-api"})
+            assertEquals(coordinate, Guard.safe(coordinate));
+    }
+
+    @Test void credentialsAfterACoordinateAreStillRedacted() {
+        assertEquals("com.example:artifact password=***", Redact.text("com.example:artifact password=abc"));
+        assertEquals("io.jsonwebtoken:jjwt-api:0.12.6 token=***", Redact.text("io.jsonwebtoken:jjwt-api:0.12.6 token=abc"));
+    }
+
+    @Test void manyCoordinatesFollowedByManySecretsStayLinear() {
+        String input = "a.b:c:1 ".repeat(20_000) + "token=x ".repeat(20_000);
+        String expected = "a.b:c:1 ".repeat(20_000) + "token=*** ".repeat(20_000);
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertEquals(expected, Redact.text(input)));
+    }
+
+    @Test void redactsXmlSecretsWithAttributesCdataAndComments() {
+        String[][] cases = {
+                {"<password encrypted=\"false\">attrCredential</password>", "<password encrypted=\"false\">***</password>"},
+                {"<password><![CDATA[cdataCredential]]></password>", "<password>***</password>"},
+                {"<token><![CDATA[a<b]]>tailCredential</token>", "<token>***</token>"},
+                {"<apiKey><!-- note -->commentCredential</apiKey>", "<apiKey>***</apiKey>"},
+                {"<secret><![CDATA[openCredential", "<secret>***"},
+                {"<password/> <passwordHint>visible</passwordHint>", "<password/> <passwordHint>***</passwordHint>"},
+                {"<password/> visible", "<password/> visible"}
+        };
+        for (String[] testCase : cases) assertEquals(testCase[1], Redact.text(testCase[0]), testCase[0]);
+    }
+
+    @Test void unterminatedXmlSecretMarkupStaysLinear() {
+        for (String input : new String[]{
+                "<password ".repeat(50_000),
+                "<password><![CDATA[" + "]".repeat(100_000),
+                "<password><!--" + "-".repeat(100_000),
+                "<password a=\"" + "x".repeat(100_000)})
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Redact.text(input));
+    }
+
+    @Test void quotedAttributesAndInteriorMarkupDoNotExposeXmlSecrets() {
+        String[][] cases = {
+                {"<password hint=\"/>\">quotedCredential</password> visible", "<password hint=\"/>\">***</password> visible"},
+                {"<password hint='/>'>quotedCredential</password> visible", "<password hint='/>'>***</password> visible"},
+                {"<password><?p?>piCredential</password>", "<password>***</password>"},
+                {"<password><?p </password>?>piCredential</password>", "<password>***</password>"},
+                {"<token><value>childCredential</value></token> visible", "<token>***</token> visible"},
+                {"<password a=\">loneQuoteCredential</password>", "<password a=\">***</password>"},
+                {"<secret>openCredential <b>more", "<secret>***"},
+                {"<password hint=\"x\"/> visible", "<password hint=\"x\"/> visible"}
+        };
+        for (String[] testCase : cases) assertEquals(testCase[1], Redact.text(testCase[0]), testCase[0]);
+        for (String input : new String[]{
+                "<password a=\"".repeat(30_000),
+                "<password>" + "</password".repeat(30_000),
+                "<token>" + "<".repeat(100_000),
+                "<password><?" + "?".repeat(100_000)})
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Redact.text(input));
+    }
+
+    @Test void acronymPrefixedCredentialKeysAreNotExemptedAsCoordinates() {
+        assertEquals("repository.DBPassword=***", Redact.text("repository.DBPassword:repoCredential"));
+        assertEquals("repo.APIToken=***", Redact.text("repo.APIToken:repoCredential"));
+        assertEquals("repository.DBPASSWORD=***", Redact.text("repository.DBPASSWORD:repoCredential"));
+        assertEquals("repo.APITOKENS=***", Redact.text("repo.APITOKENS:repoCredential"));
+        for (String coordinate : new String[]{"com.example.APITokenizer:artifact:1.0", "com.example.XTOKENIZER:artifact:1.0"})
+            assertEquals(coordinate, Guard.safe(coordinate));
+    }
+
     private static final class CyclicException extends Exception {
         private Throwable next;
 

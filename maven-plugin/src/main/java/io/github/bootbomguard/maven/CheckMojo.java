@@ -76,6 +76,11 @@ public final class CheckMojo extends AbstractMojo {
                 String version = versions.iterator().next();
                 bom = BOOT + version;
                 if (!Guard.supportedBootVersion(version)) diagnostics.add("Unsupported Spring Boot BOM " + version + "; supported majors are Boot 3.x and 4.x with an exact version.");
+                // Source model IDs carry the version the BOM POM declares: X-SNAPSHOT even for a pinned timestamped
+                // import, so resolving it again could select a different build than the one Maven imported.
+                // Resolver's snapshot test also covers declared timestamped versions (X-20261024.010203-1).
+                else if (new DefaultArtifact("org.springframework.boot", "spring-boot-dependencies", "pom", version).isSnapshot()) diagnostics.add("Unsupported snapshot Spring Boot BOM " + version
+                        + "; the model does not reliably identify which snapshot build Maven imported. Use a release BOM.");
                 else {
                     expected = expected(version, diagnostics);
                     Map<Coordinates, String> managed = management(project);
