@@ -20,9 +20,12 @@ public final class Redact {
                     + "(?:<!\\[CDATA\\[(?:[^\\]]++|\\](?!\\]>))*+(?:\\]\\]>|\\z)|<!--(?:[^-]++|-(?!->))*+(?:-->|\\z)"
                     + "|<\\?(?:[^?]++|\\?(?!>))*+(?:\\?>|\\z)|[^<]++|<(?!/\\2[\\s>]))*+");
     // Unterminated quoted values consume the rest of the message rather than expose a secret suffix.
+    // Each separator alternative owns its whitespace run possessively: a shared greedy run would be rescanned by
+    // every alternative after each backtracking step (quadratic time for a credential word followed by spaces).
     private static final Pattern SECRET = Pattern.compile(
-            "(?is)(?<![\\w-])((?=[\\w-]*(?:password|passwd|token|secret|authorization|bearer|api[-_]?key))[\\w-]++)[\"']?\\s*(?:[=:]\\s*|\\s+(?=(?:basic|bearer)\\s+)|(?<=basic)\\s+|(?<=bearer)\\s+)"
-                    + "(?:(?:basic|bearer)\\s+)?(?:\"(?:\\\\.|[^\"\\\\])*+(?:\"|\\\\?\\z)"
+            "(?is)(?<![\\w-])((?=[\\w-]*(?:password|passwd|token|secret|authorization|bearer|api[-_]?key))[\\w-]++)[\"']?"
+                    + "(?:\\s*+[=:]\\s*+|\\s++(?=(?:basic|bearer)\\s)|(?<=basic|bearer)\\s++)"
+                    + "(?:(?:basic|bearer)\\s++)?(?:\"(?:\\\\.|[^\"\\\\])*+(?:\"|\\\\?\\z)"
                     + "|'(?:\\\\.|[^'\\\\])*+(?:'|\\\\?\\z)|\\S+)");
     // A dotted group id makes group:artifact[:version] or group:artifact version a coordinate, not a key/value pair.
     // Groups: 1 = group id, 2 = colon version, 3 = space-separated version.

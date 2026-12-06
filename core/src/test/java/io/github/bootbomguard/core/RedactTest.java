@@ -235,6 +235,21 @@ class RedactTest {
             assertEquals(coordinate, Guard.safe(coordinate));
     }
 
+    // A long whitespace run after a credential word must not be rescanned once per separator alternative.
+    @Test void longWhitespaceAfterCredentialWordsStaysLinear() {
+        String spaces = " ".repeat(100_000);
+        String[][] cases = {
+                {"password" + spaces, "password" + spaces},
+                {"password" + spaces + "visible", "password" + spaces + "visible"},
+                {"token\"" + spaces, "token\"" + spaces},
+                {"bearer" + spaces + "bearerCredential", "bearer=***"},
+                {"token" + spaces + "Bearer bearerCredential", "token=***"},
+                {"password" + spaces + "=" + spaces + "spacedCredential", "password=***"},
+        };
+        for (String[] c : cases)
+            assertEquals(c[1], assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Redact.text(c[0])));
+    }
+
     private static final class CyclicException extends Exception {
         private Throwable next;
 

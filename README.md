@@ -290,11 +290,11 @@ Source counts alone do not establish passing tests.
 
 | Suite | Source cases |
 | --- | ---: |
-| Core | 54 |
+| Core | 55 |
 | Maven adapter | 7 |
 | Python Maven integrations | 44 |
 | Gradle integrations | 65 |
-| Total | 170 |
+| Total | 171 |
 
 Separate from this table, `scripts/verify_real_projects.py` adds 7 opt-in cases and
 `scripts/test_verify_real_projects.py` adds 13 harness-only cases; CI runs the harness-only cases in the `verify` jobs.

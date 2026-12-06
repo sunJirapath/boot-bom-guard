@@ -32,6 +32,8 @@ Versions are those of the Maven artifacts; this build does not publish the Gradl
 - Redaction: dotted credential keys, including acronym forms (`repository.password:value`,
   `repo.DBPassword:value`), are no longer kept as dependency coordinates; XML secret elements are redacted when they
   carry attributes, CDATA, comments or child markup.
+- Redaction no longer takes quadratic time when a credential word is followed by a long run of whitespace
+  (`"password" + 100,000 spaces` took over a minute; it is now linear).
 - `scripts/verify_real_projects.py` rejects POMs that declare a DOCTYPE or ENTITY in UTF-16, not only in
   ASCII-compatible encodings.
 
