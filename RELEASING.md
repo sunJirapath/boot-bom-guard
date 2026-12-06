@@ -1,7 +1,8 @@
 # Releasing
 
-This is the release procedure for the Maven artifacts. Releasing is a manual, owner-only task; no CI workflow
-publishes, signs or tags anything.
+This is the release procedure for the Maven artifacts. Releasing is an owner-only task: you prepare and tag the
+release, and the `release` workflow (`.github/workflows/release.yml`) builds, signs and uploads it when the tag is
+pushed. The workflow never tags, and it never clicks Publish in the portal.
 
 ## What a release publishes
 
@@ -13,8 +14,8 @@ publishes, signs or tags anything.
 | `io.github.sunjirapath.bootbomguard:boot-bom-guard-core` | `jar`, plus sources and javadoc jars |
 | `io.github.sunjirapath.bootbomguard:boot-bom-guard-maven-plugin` | `maven-plugin`, plus sources and javadoc jars |
 
-The upload goes to the Central Portal through `central-publishing-maven-plugin` (server id `central` in
-`settings.xml`) with `autoPublish=false`, so the deployment waits in the portal until it is published by hand.
+The upload goes to the Central Portal through `central-publishing-maven-plugin` (server id `central`) with
+`autoPublish=false`, so the deployment waits in the portal until it is published by hand.
 
 **This build does not publish the Gradle plugin.** `gradle-plugin` is built only by Gradle, is not a module of the
 Maven reactor, and has no `maven-publish` or `com.gradle.plugin-publish` configuration; the release profile uploads
@@ -45,8 +46,33 @@ the normal build, so this check needs network access the first time.
 4. Move the `[Unreleased]` entries in `CHANGELOG.md` under `## [X.Y.Z] - YYYY-MM-DD`.
 5. Run the full verification from the README (`mvn -B -ntp install`, `python scripts/verify_maven.py`,
    `./gradlew check`) and `mvn -B -ntp -Prelease validate -Dgpg.skip`.
-6. Create the annotated tag `vX.Y.Z` on the release commit. With `MAVEN_GPG_PASSPHRASE` set and the `central`
-   server credentials in `settings.xml` (never in the repository), run `mvn -B -ntp -Prelease deploy`.
-7. Review the deployment in the Central Portal and publish it. Confirm the artifacts resolve from Maven Central
-   before announcing the release or changing the README install instructions.
+6. Create the annotated tag `vX.Y.Z` on the release commit once it is on `main`, and push it. The `release`
+   workflow starts on the tag push (see "The release workflow").
+7. Approve the `release` environment deployment if it has required reviewers, then review the deployment in the
+   Central Portal and publish it. Confirm the artifacts resolve from Maven Central before announcing the release or
+   changing the README install instructions.
 8. In a follow-up commit, move to the next `-SNAPSHOT` version (same files as step 2) and restore `<tag>HEAD</tag>`.
+
+## The release workflow
+
+`release.yml` runs only when the repository owner pushes a tag `v*`. It has two jobs:
+
+1. `verify` has no secrets. It requires a plain `vX.Y.Z` tag whose commit is on the default branch, whose `pom.xml`
+   `<version>` is `X.Y.Z`, whose `<scm><tag>` is `vX.Y.Z` and whose `CHANGELOG.md` has a `## [X.Y.Z]` section. It then
+   runs `mvn -B -ntp -Prelease verify -Dgpg.skip` (release guard, tests, sources and javadoc jars; nothing signed).
+2. `publish` runs in the `release` environment, imports the signing key and runs
+   `mvn -B -ntp -Prelease deploy -DskipTests`, which signs and uploads the bundle to the Central Portal.
+
+One-time setup, done by the owner in the repository settings (never commit these values):
+
+- Create the environment `release` (Settings, Environments) and, if you want a manual gate on every release, add
+  yourself as a required reviewer.
+- Add these secrets to that environment:
+  - `GPG_PRIVATE_KEY`: the armored private key used to sign (`gpg --armor --export-secret-keys KEYID`). Its public
+    key must be published to a keyserver that Central checks, such as `keyserver.ubuntu.com`.
+  - `GPG_PASSPHRASE`: the passphrase of that key.
+  - `CENTRAL_USERNAME` and `CENTRAL_TOKEN`: the user token generated at https://central.sonatype.com/account
+    (not the portal login password).
+
+To release from a developer machine instead (for example if the workflow is unavailable), put the `central` server
+credentials in `settings.xml`, set `MAVEN_GPG_PASSPHRASE` and run `mvn -B -ntp -Prelease deploy` on the tagged commit.
