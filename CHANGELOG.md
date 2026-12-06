@@ -6,7 +6,7 @@ Versions are those of the Maven artifacts; this build does not publish the Gradl
 
 ## [Unreleased]
 
-## [0.1.1] - 2026-12-06
+## [0.2.0] - 2026-12-06
 
 Behaviour changes to check before upgrading from 0.1.0:
 
@@ -63,5 +63,5 @@ Behaviour changes to check before upgrading from 0.1.0:
 Tagged `v0.1.0`. Changes up to this version are not listed here.
 
 [Unreleased]: https://github.com/sunJirapath/boot-bom-guard/compare/v0.1.1...HEAD
-[0.1.1]: https://github.com/sunJirapath/boot-bom-guard/compare/v0.1.0...v0.1.1
+[0.2.0]: https://github.com/sunJirapath/boot-bom-guard/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sunJirapath/boot-bom-guard/tree/v0.1.0
