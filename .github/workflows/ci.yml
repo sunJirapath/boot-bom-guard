@@ -41,9 +41,9 @@ jobs:
           set -euo pipefail
           version=3.9.16
           archive="apache-maven-${version}-bin.tar.gz"
-          url="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${version}/${archive}"
-          curl --fail --location --silent --show-error --output "$archive" "$url"
-          curl --fail --location --silent --show-error --output "${archive}.sha512" "${url}.sha512"
+          url="https://archive.apache.org/dist/maven/maven-3/${version}/binaries/${archive}"
+          curl --fail --location --silent --show-error --retry 3 --retry-max-time 30 --output "$archive" "$url"
+          curl --fail --location --silent --show-error --retry 3 --retry-max-time 30 --output "${archive}.sha512" "${url}.sha512"
           python3 -c 'import hashlib, pathlib, sys; p = pathlib.Path(sys.argv[1]); assert hashlib.sha512(p.read_bytes()).hexdigest() == pathlib.Path(str(p) + ".sha512").read_text().strip()' "$archive"
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/apache-maven-${version}/bin" >> "$GITHUB_PATH"
@@ -130,9 +130,9 @@ jobs:
         run: |
           set -euo pipefail
           archive="apache-maven-${MAVEN_VERSION}-bin.tar.gz"
-          url="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/${archive}"
-          curl --fail --location --silent --show-error --output "$archive" "$url"
-          curl --fail --location --silent --show-error --output "${archive}.sha512" "${url}.sha512"
+          url="https://archive.apache.org/dist/maven/maven-${MAVEN_VERSION%%.*}/${MAVEN_VERSION}/binaries/${archive}"
+          curl --fail --location --silent --show-error --retry 3 --retry-max-time 30 --output "$archive" "$url"
+          curl --fail --location --silent --show-error --retry 3 --retry-max-time 30 --output "${archive}.sha512" "${url}.sha512"
           python3 -c 'import hashlib, pathlib, sys; p = pathlib.Path(sys.argv[1]); assert hashlib.sha512(p.read_bytes()).hexdigest() == pathlib.Path(str(p) + ".sha512").read_text().strip()' "$archive"
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
