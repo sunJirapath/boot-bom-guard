@@ -34,6 +34,9 @@ Versions are those of the Maven artifacts; this build does not publish the Gradl
   carry attributes, CDATA, comments or child markup.
 - Redaction no longer takes quadratic time when a credential word is followed by a long run of whitespace
   (`"password" + 100,000 spaces` took over a minute; it is now linear).
+- Redaction covers namespace-prefixed XML secret elements (`<cfg:password>…</cfg:password>`), and no longer hides
+  the version of a Resolver coordinate whose artifact id contains a credential word
+  (`org.springframework.security:spring-security-oauth2-authorization-server:jar:7.0.1`).
 - `scripts/verify_real_projects.py` rejects POMs that declare a DOCTYPE or ENTITY in UTF-16, not only in
   ASCII-compatible encodings.
 

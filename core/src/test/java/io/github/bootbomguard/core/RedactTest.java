@@ -250,6 +250,40 @@ class RedactTest {
             assertEquals(c[1], assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Redact.text(c[0])));
     }
 
+    @Test void namespacePrefixedXmlSecretElementsAreRedacted() {
+        String[][] cases = {
+                {"<cfg:password>prefixedCredential</cfg:password>", "<cfg:password>***</cfg:password>"},
+                {"<s:token id=\"1\">prefixedCredential</s:token> visible", "<s:token id=\"1\">***</s:token> visible"},
+                {"<a.b-c:apiKey><![CDATA[prefixedCredential]]></a.b-c:apiKey>", "<a.b-c:apiKey>***</a.b-c:apiKey>"},
+                {"<cfg:password>prefixedCredential", "<cfg:password>***"},
+        };
+        for (String[] c : cases) assertEquals(c[1], Redact.text(c[0]));
+        assertFalse(Redact.cause(new RuntimeException("<cfg:password>prefixedCredential</cfg:password>"))
+                .contains("prefixedCredential"));
+        for (String input : new String[]{"<a:password ".repeat(50_000), "<a:password>" + "<".repeat(100_000),
+                "<" + "a".repeat(100_000), "<a:".repeat(50_000)})
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Redact.text(input));
+    }
+
+    // Aether prints group:artifact:extension:version; a credential word in the artifact id must not hide the version.
+    @Test void typedMavenCoordinatesWithCredentialWordsStayReadable() {
+        for (String message : new String[]{
+                "Could not find artifact org.springframework.security:spring-security-oauth2-authorization-server:jar:7.0.1 in central",
+                "Failed to read artifact descriptor for org.springframework.security:spring-security-oauth2-authorization-server:pom:7.0.1",
+                "com.example:token-store:test-jar:1.2.3-SNAPSHOT"})
+            assertEquals(message, Redact.text(message));
+        String[][] stillRedacted = {
+                {"com.example:token:S3cretValue", "com.example:token=***"},
+                {"com.example:token:jar:S3cretValue", "com.example:token=***"},
+                {"com.example:token:jar:s3cretValue", "com.example:token=***"},
+                {"com.example:token:S3cretValue:1.0", "com.example:token=***"},
+                {"com.example:token:s3cretvalue:1.0", "com.example:token=***"},
+                {"com.example:token:jar:s3cretvalue:1.0", "com.example:token=***"},
+                {"repository.password:jar:1.0", "repository.password=***"},
+        };
+        for (String[] c : stillRedacted) assertEquals(c[1], Redact.text(c[0]), c[0]);
+    }
+
     private static final class CyclicException extends Exception {
         private Throwable next;
 
