@@ -1,0 +1,109 @@
+name: Release
+
+# Push an annotated tag vMAJOR.MINOR.PATCH on a main commit whose pom.xml version is MAJOR.MINOR.PATCH to build, sign and
+# upload the Maven artifacts to the Central Portal. The deployment then waits in https://central.sonatype.com/publishing
+# for a manual "Publish" click (autoPublish=false). See RELEASING.md.
+on:
+  push:
+    tags: ['v*']
+
+# Every job only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # No secrets here: this job builds and tests the tagged commit, so it runs project code.
+  verify:
+    name: Verify tag and build
+    # Owner-only: a tag pushed by anyone else must not reach the signing and Central secrets.
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag is vX.Y.Z, matches pom.xml, names itself in scm, is on main and has release notes
+        env:
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          re='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if [[ ! "$TAG" =~ $re ]]; then
+            echo "::error::Release tags must look like v1.2.3 (no pre-release or build suffix)"
+            exit 1
+          fi
+          version="${TAG#v}"
+          pom_version="$(python3 -I - <<'PY'
+          import xml.etree.ElementTree as ET
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          root = ET.parse("pom.xml").getroot()
+          print(root.findtext("m:version", namespaces=ns))
+          print(root.findtext("m:scm/m:tag", namespaces=ns))
+          PY
+          )"
+          pom_ver="$(sed -n 1p <<<"$pom_version")"
+          pom_tag="$(sed -n 2p <<<"$pom_version")"
+          if [[ "$pom_ver" != "$version" ]]; then
+            echo "::error::pom.xml version is '$pom_ver' but the tag is '$TAG'"
+            exit 1
+          fi
+          if [[ "$pom_tag" != "$TAG" ]]; then
+            echo "::error::pom.xml <scm><tag> is '$pom_tag' but must be '$TAG' (RELEASING.md step 3)"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$COMMIT" "origin/$BRANCH"; then
+            echo "::error::The tagged commit is not on $BRANCH"
+            exit 1
+          fi
+          if ! grep -q "^## \[$version\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$version]' section"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The release guard (no SNAPSHOT) and the full release build (sources, javadoc with failOnWarnings, tests), unsigned.
+      - run: mvn -B -ntp -Prelease verify -Dgpg.skip
+
+  publish:
+    name: Sign and upload to the Central Portal
+    needs: verify
+    if: github.triggering_actor == github.repository_owner
+    # The "release" environment holds the secrets; add required reviewers there to approve each release.
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No dependency cache: a cache restored here would be run with the signing key and Central credentials in scope.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_TOKEN
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
+      # Tests already ran in the verify job on this same commit; project code does not run again next to the secrets.
+      - run: mvn -B -ntp -Prelease deploy -DskipTests
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
