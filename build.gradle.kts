@@ -1,6 +1,6 @@
 subprojects {
     group = "io.github.sunjirapath.bootbomguard"
-    version = "0.2.0"
+    version = "0.2.1-SNAPSHOT"
     repositories { mavenCentral() }
     apply(plugin = "java-library")
     extensions.configure<JavaPluginExtension> {
