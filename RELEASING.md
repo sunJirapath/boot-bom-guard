@@ -49,9 +49,19 @@ the normal build, so this check needs network access the first time.
 6. Create the annotated tag `vX.Y.Z` on the release commit once it is on `main`, and push it. The `release`
    workflow starts on the tag push (see "The release workflow").
 7. Approve the `release` environment deployment if it has required reviewers, then review the deployment in the
-   Central Portal and publish it. Confirm the artifacts resolve from Maven Central before announcing the release or
-   changing the README install instructions.
-8. In a follow-up commit, move to the next `-SNAPSHOT` version (same files as step 2) and restore `<tag>HEAD</tag>`.
+   Central Portal (https://central.sonatype.com/publishing) and press Publish. Central can take from minutes to a few
+   hours to show a published version: confirm that `maven-metadata.xml` under
+   `https://repo1.maven.org/maven2/io/github/sunjirapath/bootbomguard/<artifact>/` lists the new version for all three
+   artifacts before announcing the release or changing the README install instructions.
+8. Post-release, in a follow-up commit (or pull request) after the tag: check that the `[Unreleased]` compare link in
+   `CHANGELOG.md` reads `vX.Y.Z...HEAD` and that the `[X.Y.Z]` heading carries the date of the upload. Then, when the
+   next change starts, move to the next `-SNAPSHOT` version (same files as step 2) and restore `<tag>HEAD</tag>`; the
+   release guard rejects a `-SNAPSHOT`, so an untagged commit cannot be released by accident. Until that bump, `main`
+   keeps the released version and `<tag>vX.Y.Z</tag>`, and the release guard passes on it (the workflow runs only on a
+   tag push). Before bumping, note that `scripts/verify_maven.py` expects the README Maven snippet and full goal
+   coordinate to name the checkout version, and its README configuration tests resolve that version from the local
+   repository, so the README must move to the `-SNAPSHOT` with the POMs, or those tests must be changed to pin a
+   released version that is already on Maven Central.
 
 ## The release workflow
 
@@ -73,6 +83,10 @@ One-time setup, done by the owner in the repository settings (never commit these
   - `GPG_PASSPHRASE`: the passphrase of that key.
   - `CENTRAL_USERNAME` and `CENTRAL_TOKEN`: the user token generated at https://central.sonatype.com/account
     (not the portal login password).
+
+If a run fails before the upload (for example a wrong `GPG_PASSPHRASE`), fix the secret and use "Re-run failed jobs"
+on the same run: the tag stays where it is. Because `autoPublish` is off, nothing becomes public until the portal's
+Publish button is pressed; drop an unwanted deployment in the portal instead.
 
 To release from a developer machine instead (for example if the workflow is unavailable), put the `central` server
 credentials in `settings.xml`, set `MAVEN_GPG_PASSPHRASE` and run `mvn -B -ntp -Prelease deploy` on the tagged commit.

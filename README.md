@@ -22,9 +22,11 @@ optional CI failure · Maven, Gradle Groovy DSL and Gradle Kotlin DSL.
 ### Install
 
 This checkout builds **0.2.1-SNAPSHOT** (`io.github.sunjirapath.bootbomguard`). The Maven examples below
-use that source-installed version. To use a released artifact instead, first verify its availability in Maven
-Central and use its version in both the plugin declaration and full goal coordinate. Remote publication is not
-verified by these source-install instructions; a Git tag or release profile alone does not establish it.
+use that source-installed version. The latest release, **0.2.0**, is available on Maven Central
+(`boot-bom-guard-parent`, `boot-bom-guard-core` and `boot-bom-guard-maven-plugin`, checked on 2026-12-08 in each
+artifact's `maven-metadata.xml`); to use it instead, put `0.2.0` in both the plugin declaration and the full goal
+coordinate. A Git tag or release profile alone does not establish availability; check Central before using a
+different version.
 The Gradle examples use a local source composite build; they do not rely on Plugin Portal publication.
 **This build does not publish the Gradle plugin:** it has no publishing configuration for the Gradle plugin, and
 the release profile uploads only the Maven artifacts (see [RELEASING.md](RELEASING.md)). Use the source composite build.
@@ -337,7 +339,10 @@ and remaining limitations are in [VERIFICATION.md](VERIFICATION.md).
 ### ติดตั้ง
 
 checkout นี้ build เวอร์ชัน **0.2.1-SNAPSHOT** (`io.github.sunjirapath.bootbomguard`) ตัวอย่าง Maven ใช้เวอร์ชันที่ติดตั้งจาก source นี้
-หากจะใช้ release ต้องตรวจสอบว่ามีใน Maven Central ก่อน แล้วเปลี่ยนเวอร์ชันใน plugin declaration และ full goal ให้ตรงกัน คำแนะนำนี้ไม่ได้ยืนยันสถานะการเผยแพร่
+release ล่าสุดคือ **0.2.0** ซึ่งมีบน Maven Central แล้ว
+(`boot-bom-guard-parent`, `boot-bom-guard-core` และ `boot-bom-guard-maven-plugin` ตรวจเมื่อ 2026-12-08 จาก `maven-metadata.xml` ของแต่ละ artifact)
+หากจะใช้ release นี้ ให้ใส่ `0.2.0` ทั้งใน plugin declaration และ full goal
+Git tag หรือ release profile อย่างเดียวไม่ยืนยันสถานะการเผยแพร่ หากจะใช้เวอร์ชันอื่นให้ตรวจสอบใน Maven Central ก่อน
 ตัวอย่าง Gradle ใช้ local composite build จาก source โดยไม่อาศัย Plugin Portal
 **build นี้ไม่ได้เผยแพร่ Gradle plugin** เพราะไม่มี publishing configuration สำหรับ Gradle plugin และ release profile อัปโหลดเฉพาะ Maven artifact ขั้นตอน release อยู่ใน [RELEASING.md](RELEASING.md)
 ปลั๊กอินตั้งเป้า runtime **Java 17+** โดยเพิ่ม fixture ของ Boot **3.5.16** ควบคู่กับ **4.0.0 / 4.0.1** และ **4.1.0** (เฉพาะกรณี BOM กำกวม)

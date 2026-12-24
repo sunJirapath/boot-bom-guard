@@ -6,7 +6,9 @@ Versions are those of the Maven artifacts; this build does not publish the Gradl
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-06
+## [0.2.0] - 2026-12-08
+
+Prepared on 2026-12-06; the release workflow uploaded it to the Central Portal on 2026-12-08, which is the date used here.
 
 Behaviour changes to check before upgrading from 0.1.0:
 
@@ -26,6 +28,8 @@ Behaviour changes to check before upgrading from 0.1.0:
 - Resolution failures report a redacted cause chain (up to five causes, 300 characters each).
 - `RELEASING.md` and a release-profile guard: `-Prelease` runs `maven-enforcer-plugin` (`requireReleaseVersion`,
   `requireReleaseDeps`) before anything is built or signed.
+- A tag-triggered `release` workflow (`.github/workflows/release.yml`): the repository owner pushes `vX.Y.Z`, it
+  verifies the tag and builds, then signs and uploads the Maven artifacts to the Central Portal for a manual Publish.
 - Opt-in real-project runner `scripts/verify_real_projects.py`; its harness-only tests run in CI.
 - Core unit tests for determinism, robustness, scale and security boundaries (`DeterminismTest`, `RobustnessTest`,
   `ScaleTest`, `SecurityBoundaryTest`), and a JaCoCo coverage report for the core module (`mvn verify`).
@@ -40,6 +44,7 @@ Behaviour changes to check before upgrading from 0.1.0:
   Non-exact Boot BOM requests (ranges, dynamic versions, `latest.*`) report `UNKNOWN`.
 - Maven: a snapshot Spring Boot BOM (`X-SNAPSHOT` or a timestamped version) reports `UNKNOWN` and fails strict
   mode instead of being compared with a re-resolved snapshot, which could be a different build.
+- The Linux and macOS CI jobs download the pinned Maven distribution from the Apache Archive.
 - CI jobs run only when the repository owner triggers them; pull requests from forks or other authors get no CI run.
 - Removed the audit and performance reports (`ADVERSARIAL-AUDIT.md`, `PERFORMANCE.md`, benchmark scripts) and
   refreshed README, DESIGN and VERIFICATION to match the current behaviour and test counts.
@@ -62,6 +67,6 @@ Behaviour changes to check before upgrading from 0.1.0:
 
 Tagged `v0.1.0`. Changes up to this version are not listed here.
 
-[Unreleased]: https://github.com/sunJirapath/boot-bom-guard/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/sunJirapath/boot-bom-guard/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/sunJirapath/boot-bom-guard/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sunJirapath/boot-bom-guard/tree/v0.1.0
